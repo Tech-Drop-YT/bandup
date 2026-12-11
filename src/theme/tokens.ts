@@ -10,7 +10,7 @@ export const colors = {
   white: "#FFFFFF",
   /** Royal Blue vertical gradient used on the splash screen. */
   splashGradient: [raw.colors.primary, raw.colors.primaryDark, raw.colors.primaryDeep] as const,
-  /** Gradient for primary surfaces (#2563EB to #1D4ED8). */
+  /** Gradient for primary surfaces (#2F6BFF to #1D4ED8). */
   primaryGradient: [raw.colors.primary, raw.colors.primaryDark] as const,
 } as const;
 

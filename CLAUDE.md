@@ -12,7 +12,7 @@ BandUp is an IELTS preparation app for Android (React Native + Expo). Follow the
 
 ## Design system (light-first)
 - Never hardcode a colour, radius or font that exists as a token. Use `src/theme/tokens.ts` or the matching NativeWind class.
-- Primary Blue: `#2563EB` (gradient `#2563EB` to `#1D4ED8` / `#1E3A8A`)
+- Primary Blue: `#2F6BFF` (matches Figma; gradient `#2F6BFF` to `#1D4ED8` / `#1E3A8A`; button shadow `#1A47CC`)
 - Primary Dark Text: `#0F172A`
 - Secondary Muted Text: `#64748B`
 - Screen Background: `#F8FAFC` / `#FFFFFF`
@@ -23,13 +23,13 @@ BandUp is an IELTS preparation app for Android (React Native + Expo). Follow the
 - Primary CTAs use `src/components/Button.tsx` (`variant="primary" | "secondary"`).
 
 ## Mascot
-- "Kilo": a flat 2D dark charcoal cat with a bright Royal Blue (`#2563EB`) headband and expressive white eyes.
+- "Kilo": a flat 2D dark charcoal cat with a bright Royal Blue (`#2F6BFF`) headband and expressive white eyes.
 - Mascot assets live in `assets/mascot/`. The vector component is `src/components/mascot/KiloHead.tsx`.
 - If a new pose has no image file yet, add a clean SVG/PNG placeholder so the app always compiles.
 
 ## Design source
 - Figma: https://www.figma.com/design/tIBfLguEhXxGFbm2XTkArG/Untitled?node-id=1-154 (section "App Flow": Splash, Feature 1-3, Onboarding, Login, Home, Practice, Progress).
-- Figma uses `#2F6BFF` as primary; the code deliberately uses `#2563EB` from the tokens above.
+- Primary blue matches Figma exactly (`#2F6BFF`). Other neutrals follow the tokens above, not Figma.
 
 ## Checks
 - Always run `npx tsc --noEmit` after edits and leave zero TypeScript errors.

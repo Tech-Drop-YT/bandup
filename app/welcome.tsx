@@ -107,7 +107,7 @@ export default function WelcomeRoute() {
                   width: scrollX.interpolate({ inputRange, outputRange: [DOT, DOT_ACTIVE, DOT], extrapolate: "clamp" }),
                   backgroundColor: scrollX.interpolate({
                     inputRange,
-                    outputRange: ["rgba(37,99,235,0.21)", colors.primary, "rgba(37,99,235,0.21)"],
+                    outputRange: ["rgba(47,107,255,0.21)", colors.primary, "rgba(47,107,255,0.21)"],
                     extrapolate: "clamp",
                   }),
                 }}

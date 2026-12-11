@@ -22,7 +22,7 @@ export function Button({ label, onPress, variant = "primary", testID }: Props) {
         <View
           style={{
             borderRadius: radius.pill,
-            backgroundColor: isPrimary ? colors.primaryDark : colors.border,
+            backgroundColor: isPrimary ? colors.primaryShadow : colors.border,
             paddingBottom: pressed ? 0 : lip,
             marginTop: pressed ? lip : 0,
           }}

@@ -11,7 +11,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#2563EB",
+        "backgroundColor": "#2F6BFF",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -30,7 +30,14 @@
         {
           "image": "./assets/mascot/kilo-head.png",
           "imageWidth": 160,
-          "backgroundColor": "#2563EB"
+          "backgroundColor": "#2F6BFF"
+        }
+      ],
+      "@react-native-community/datetimepicker",
+      [
+        "expo-notifications",
+        {
+          "color": "#2F6BFF"
         }
       ]
     ],

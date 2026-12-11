@@ -44,7 +44,8 @@ export default function RootLayout() {
         <Stack.Screen name="index" />
         <Stack.Screen name="welcome" options={{ gestureEnabled: false }} />
         <Stack.Screen name="(auth)/login" options={{ animation: "slide_from_right" }} />
-        <Stack.Screen name="onboarding/index" options={{ animation: "slide_from_right" }} />
+        <Stack.Screen name="onboarding" options={{ animation: "slide_from_right" }} />
+        <Stack.Screen name="diagnostic/index" options={{ animation: "slide_from_right", gestureEnabled: false }} />
       </Stack>
     </SafeAreaProvider>
   );
