@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Image, Pressable, ScrollView, Text, View } from "react-native";
+import { Image, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button } from "@/components/Button";
@@ -9,8 +9,11 @@ import { useAuthStore } from "@/store/useAuthStore";
 import { useOnboardingStore } from "@/store/useOnboardingStore";
 import { colors, fonts, radius, shadows } from "@/theme/tokens";
 
-const HERO_HEIGHT = 250;
-const SHEET_OVERLAP = 90;
+/** paywall-students.jpg is pre-cropped to the Figma fill crop (1170x678). */
+const HERO_ASPECT = 678 / 1170;
+/** Figma: the sheet starts 160pt down a 390pt-wide frame. */
+const SHEET_TOP_RATIO = 160 / 390;
+const SHEET_RADIUS = 28;
 
 const FEATURE_ICONS = {
   stars: StarsIcon,
@@ -68,6 +71,9 @@ function PlanCard({ plan, selected, onPress }: { plan: Plan; selected: boolean; 
 /** BandUp Pro paywall (Figma 1:2155). */
 export default function PaywallRoute() {
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const heroHeight = width * HERO_ASPECT;
+  const sheetTop = width * SHEET_TOP_RATIO;
   const targetBand = useOnboardingStore((s) => s.targetBand);
   const isSignedIn = useAuthStore((s) => s.session != null);
   const [planId, setPlanId] = useState<PlanId>("trial");
@@ -83,11 +89,10 @@ export default function PaywallRoute() {
   }
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.sheet }}>
+    <View style={{ flex: 1, backgroundColor: colors.paywallCanvas }}>
       <ScrollView bounces={false} showsVerticalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1 }}>
-        <View style={{ height: HERO_HEIGHT + insets.top * 0.4 }}>
-          {/* Placeholder photo: replace assets/images/paywall-students.png with the Figma export. */}
-          <Image source={require("../assets/images/paywall-students.png")} resizeMode="cover" style={{ width: "100%", height: "100%" }} />
+        <View style={{ height: heroHeight }}>
+          <Image source={require("../assets/images/paywall-students.jpg")} resizeMode="cover" style={{ width: "100%", height: "100%" }} />
           <Pressable
             onPress={close}
             accessibilityRole="button"
@@ -114,10 +119,10 @@ export default function PaywallRoute() {
         <View
           style={{
             flex: 1,
-            marginTop: -SHEET_OVERLAP,
+            marginTop: sheetTop - heroHeight,
             backgroundColor: colors.sheet,
-            borderTopLeftRadius: radius.sheet,
-            borderTopRightRadius: radius.sheet,
+            borderTopLeftRadius: SHEET_RADIUS,
+            borderTopRightRadius: SHEET_RADIUS,
             paddingHorizontal: 20,
             paddingTop: 22,
           }}

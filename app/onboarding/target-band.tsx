@@ -26,7 +26,7 @@ const BANDS: BandOption[] = [
       { label: "Colleges", Icon: BookIcon },
       { label: "Core skills", Icon: GlobeIcon },
     ],
-    photo: require("../../assets/images/band-6-0.png"),
+    photo: require("../../assets/images/band-6-0.jpg"),
   },
   {
     band: 6.5,
@@ -34,7 +34,7 @@ const BANDS: BandOption[] = [
     tone: "green",
     TagIcon: CapIcon,
     features: [{ label: "Undergrad & Master’s", Icon: CapIcon }],
-    photo: require("../../assets/images/band-6-5.png"),
+    photo: require("../../assets/images/band-6-5.jpg"),
   },
   {
     band: 7.0,
@@ -45,7 +45,7 @@ const BANDS: BandOption[] = [
       { label: "Top Unis", Icon: CapIcon },
       { label: "Skilled Visas", Icon: BriefcaseIcon },
     ],
-    photo: require("../../assets/images/band-7-0.png"),
+    photo: require("../../assets/images/band-7-0.jpg"),
   },
   {
     band: 7.5,
@@ -56,7 +56,7 @@ const BANDS: BandOption[] = [
       { label: "Medicine", Icon: BookIcon },
       { label: "Law & Grants", Icon: AwardIcon },
     ],
-    photo: require("../../assets/images/band-7-5.png"),
+    photo: require("../../assets/images/band-7-5.jpg"),
   },
   {
     band: 8.0,
@@ -64,7 +64,7 @@ const BANDS: BandOption[] = [
     tone: "indigo",
     TagIcon: PlaneSmallIcon,
     features: [{ label: "Max Express Entry & PR", Icon: PlaneSmallIcon }],
-    photo: require("../../assets/images/band-8-0.png"),
+    photo: require("../../assets/images/band-8-0.jpg"),
   },
 ];
 
@@ -74,7 +74,8 @@ export default function TargetBandStep() {
 
   return (
     <OnboardingLayout step={2} question="What is your target IELTS band?" onContinue={() => router.push("/onboarding/exam-date")}>
-      <View style={{ gap: 14 }}>
+      {/* Figma: band cards are 350 wide (20pt gutter), wider than the 24pt body padding. */}
+      <View style={{ gap: 14, marginHorizontal: -4 }}>
         {BANDS.map((b) => {
           const isSelected = selected === b.band;
           const label = `Band ${b.band.toFixed(1)}`;
@@ -87,7 +88,7 @@ export default function TargetBandStep() {
               style={styles.card}
             >
               <View style={styles.photo}>
-                <Image source={b.photo} style={StyleSheet.absoluteFill} resizeMode="cover" />
+                <Image source={b.photo} style={[StyleSheet.absoluteFill, { width: "100%", height: "100%" }]} resizeMode="cover" />
               </View>
               <View style={styles.content}>
                 <View style={styles.topRow}>
@@ -126,7 +127,7 @@ const styles = StyleSheet.create({
   photo: { width: 89, alignSelf: "stretch", borderTopLeftRadius: 22, borderBottomLeftRadius: 22, backgroundColor: colors.chip, overflow: "hidden" },
   content: { flex: 1, paddingTop: 14, paddingBottom: 14, gap: 12, justifyContent: "center" },
   topRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
-  titleRow: { flexDirection: "row", alignItems: "center", gap: 9, flexShrink: 1, flexWrap: "wrap" },
+  titleRow: { flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 1, flexWrap: "wrap" },
   title: { fontFamily: fonts.heading, fontSize: 20, lineHeight: 26, color: colors.textPrimary },
   features: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
 });

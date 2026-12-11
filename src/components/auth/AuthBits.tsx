@@ -12,9 +12,9 @@ export function GoogleButton({ onPress, loading = false, label = "Continue with 
       accessibilityLabel={label}
       style={({ pressed }) => ({
         height: 52,
-        borderRadius: radius.pill,
-        borderWidth: 1.5,
-        borderColor: colors.inputBorder,
+        borderRadius: 26,
+        borderWidth: 1,
+        borderColor: colors.track,
         backgroundColor: pressed ? colors.inputFill : colors.surface,
         flexDirection: "row",
         alignItems: "center",
@@ -26,7 +26,7 @@ export function GoogleButton({ onPress, loading = false, label = "Continue with 
       ) : (
         <>
           <GoogleLogo size={20} />
-          <Text style={{ fontFamily: fonts.bodySemibold, fontSize: 16, color: colors.textPrimary, marginLeft: 10 }}>{label}</Text>
+          <Text style={{ fontFamily: fonts.heading, fontSize: 16, lineHeight: 18, color: colors.textPrimary, marginLeft: 10 }}>{label}</Text>
         </>
       )}
     </Pressable>
@@ -36,10 +36,10 @@ export function GoogleButton({ onPress, loading = false, label = "Continue with 
 /** Thin rule with centred caption, e.g. "or log in with email". */
 export function OrDivider({ label }: { label: string }) {
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", marginVertical: 20 }}>
-      <View style={{ flex: 1, height: 1, backgroundColor: colors.border }} />
-      <Text style={{ fontFamily: fonts.body, fontSize: 12, color: colors.textMuted, marginHorizontal: 12 }}>{label}</Text>
-      <View style={{ flex: 1, height: 1, backgroundColor: colors.border }} />
+    <View style={{ flexDirection: "row", alignItems: "center", marginVertical: 18 }}>
+      <View style={{ flex: 1, height: 1, backgroundColor: colors.track }} />
+      <Text style={{ fontFamily: fonts.body, fontSize: 12, lineHeight: 16, color: colors.textSubtle, marginHorizontal: 12 }}>{label}</Text>
+      <View style={{ flex: 1, height: 1, backgroundColor: colors.track }} />
     </View>
   );
 }
@@ -68,9 +68,9 @@ export function FormMessage({ message, tone = "error" }: { message: string | nul
 export function AuthFooter({ prompt, action, onPress }: { prompt: string; action: string; onPress: () => void }) {
   return (
     <View style={{ flexDirection: "row", justifyContent: "center", alignItems: "center" }}>
-      <Text style={{ fontFamily: fonts.body, fontSize: 15, color: colors.textMuted }}>{prompt} </Text>
+      <Text style={{ fontFamily: fonts.body, fontSize: 14, lineHeight: 20, letterSpacing: -0.28, color: colors.textMuted }}>{prompt} </Text>
       <Pressable onPress={onPress} hitSlop={8} accessibilityRole="link">
-        <Text style={{ fontFamily: fonts.bodySemibold, fontSize: 15, color: colors.primary }}>{action}</Text>
+        <Text style={{ fontFamily: fonts.heading, fontSize: 14, lineHeight: 18, color: colors.primary }}>{action}</Text>
       </Pressable>
     </View>
   );

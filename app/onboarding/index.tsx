@@ -22,7 +22,7 @@ const OPTIONS: ModuleOption[] = [
     badge: "Study & Uni",
     Icon: CapIcon,
     subtitle: "For university admissions, student visas, and medical or engineering registration.",
-    photo: require("../../assets/images/onboarding-academic.png"),
+    photo: require("../../assets/images/onboarding-academic.jpg"),
   },
   {
     id: "general",
@@ -30,7 +30,7 @@ const OPTIONS: ModuleOption[] = [
     badge: "Work & PR",
     Icon: BriefcaseIcon,
     subtitle: "For Express Entry (Canada), PR migration (Australia/NZ), and work visas.",
-    photo: require("../../assets/images/onboarding-general.png"),
+    photo: require("../../assets/images/onboarding-general.jpg"),
   },
 ];
 
@@ -46,7 +46,7 @@ export default function ModuleStep() {
           return (
             <Selectable key={o.id} selected={isSelected} onPress={() => setModule(o.id)} accessibilityLabel={`${o.title}. ${o.subtitle}`} style={styles.card}>
               <View style={styles.photo}>
-                <Image source={o.photo} style={StyleSheet.absoluteFill} resizeMode="cover" />
+                <Image source={o.photo} style={[StyleSheet.absoluteFill, { width: "100%", height: "100%" }]} resizeMode="cover" />
               </View>
               <View style={styles.content}>
                 <View style={styles.topRow}>

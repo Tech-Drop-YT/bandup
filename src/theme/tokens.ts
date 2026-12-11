@@ -40,6 +40,7 @@ export const borders = {
 /** Font family names as registered by the @expo-google-fonts packages. */
 export const fonts = {
   brand: "Fredoka_600SemiBold",
+  headingMedium: "Nunito_500Medium",
   heading: "Nunito_700Bold",
   headingHeavy: "Nunito_800ExtraBold",
   body: "Inter_400Regular",

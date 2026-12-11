@@ -4,13 +4,17 @@ import { router } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
-import { KiloHead } from "@/components/mascot/KiloHead";
+import { KiloBust } from "@/components/mascot/KiloBust";
 import { Sparkle } from "@/components/Sparkle";
 import { ChevronLeft } from "@/components/icons";
-import { colors, fonts, radius, shadows } from "@/theme/tokens";
+import { colors, fonts, shadows } from "@/theme/tokens";
 
-const HERO_HEIGHT = 212;
-const KILO_WIDTH = 150;
+// Figma Login (1:2090), measured below its 54pt status bar:
+// sheet top at 156, Kilo bust (148x164) top at 32, back button (37) top at 6.
+const SHEET_TOP = 156;
+const KILO_TOP = 32;
+const KILO_WIDTH = 148;
+const SHEET_RADIUS = 32;
 
 type Props = {
   title: string;
@@ -37,7 +41,8 @@ function UpArrow({ size, color }: { size: number; color: string }) {
  */
 export function AuthLayout({ title, subtitle, children, footer, onBack }: Props) {
   const insets = useSafeAreaInsets();
-  const heroHeight = HERO_HEIGHT + insets.top * 0.5;
+  // The hero runs 60pt under the sheet so its rounded corners show the blue behind them.
+  const heroHeight = insets.top + SHEET_TOP + 60;
   const back = onBack ?? (() => (router.canGoBack() ? router.back() : router.replace("/welcome")));
 
   return (
@@ -68,9 +73,9 @@ export function AuthLayout({ title, subtitle, children, footer, onBack }: Props)
             style={{
               position: "absolute",
               left: 20,
-              top: insets.top + 12,
-              width: 40,
-              height: 40,
+              top: insets.top + 6,
+              width: 37,
+              height: 37,
               borderRadius: 20,
               backgroundColor: colors.surface,
               alignItems: "center",
@@ -82,27 +87,27 @@ export function AuthLayout({ title, subtitle, children, footer, onBack }: Props)
             <ChevronLeft size={20} color={colors.textPrimary} />
           </Pressable>
 
-          {/* Kilo sits at the bottom of the hero; the sheet below overlaps his chin. */}
-          <View pointerEvents="none" style={{ position: "absolute", bottom: -10, alignSelf: "center" }}>
-            <KiloHead width={KILO_WIDTH} />
+          {/* Kilo peeks over the sheet: the sheet below covers his shoulders. */}
+          <View pointerEvents="none" style={{ position: "absolute", top: insets.top + KILO_TOP, alignSelf: "center" }}>
+            <KiloBust width={KILO_WIDTH} />
           </View>
         </LinearGradient>
 
         <View
           style={{
             flex: 1,
-            marginTop: -(radius.sheet - 30),
+            marginTop: -60,
             backgroundColor: colors.surface,
-            borderTopLeftRadius: radius.sheet,
-            borderTopRightRadius: radius.sheet,
+            borderTopLeftRadius: SHEET_RADIUS,
+            borderTopRightRadius: SHEET_RADIUS,
             paddingHorizontal: 24,
-            paddingTop: 28,
+            paddingTop: 32,
             paddingBottom: insets.bottom + 20,
           }}
         >
-          <Text style={{ fontFamily: fonts.headingHeavy, fontSize: 28, lineHeight: 34, color: colors.textPrimary, textAlign: "center" }}>{title}</Text>
-          <Text style={{ fontFamily: fonts.body, fontSize: 15, lineHeight: 21, color: colors.textMuted, textAlign: "center", marginTop: 6 }}>{subtitle}</Text>
-          <View style={{ marginTop: 22 }}>{children}</View>
+          <Text style={{ fontFamily: fonts.heading, fontSize: 26, lineHeight: 32, letterSpacing: -0.26, color: colors.textPrimary, textAlign: "center" }}>{title}</Text>
+          <Text style={{ fontFamily: fonts.body, fontSize: 14, lineHeight: 20, letterSpacing: -0.28, color: colors.textMuted, textAlign: "center", marginTop: 6 }}>{subtitle}</Text>
+          <View style={{ marginTop: 18 }}>{children}</View>
           <View style={{ flex: 1, minHeight: 24 }} />
           {footer}
         </View>

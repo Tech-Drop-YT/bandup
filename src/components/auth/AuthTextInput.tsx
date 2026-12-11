@@ -1,7 +1,7 @@
 import { forwardRef, useState, type ReactNode } from "react";
 import { Pressable, Text, TextInput, View, type TextInputInstance, type TextInputProps } from "react-native";
 import { EyeIcon } from "@/components/icons";
-import { colors, fonts, radius } from "@/theme/tokens";
+import { colors, fonts } from "@/theme/tokens";
 
 type Props = TextInputProps & {
   label: string;
@@ -20,15 +20,15 @@ export const AuthTextInput = forwardRef<TextInputInstance, Props>(function AuthT
 ) {
   const [hidden, setHidden] = useState(true);
   const [focused, setFocused] = useState(false);
-  const borderColor = error ? colors.error : focused ? colors.primary : colors.inputBorder;
+  const borderColor = error ? colors.error : focused ? colors.primary : colors.track;
 
   return (
-    <View style={{ marginBottom: 16 }}>
-      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-        <Text style={{ fontFamily: fonts.bodySemibold, fontSize: 15, color: colors.textPrimary }}>{label}</Text>
+    <View style={{ marginBottom: 14 }}>
+      <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+        <Text style={{ fontFamily: fonts.heading, fontSize: 14, lineHeight: 18, color: colors.textBody }}>{label}</Text>
         {labelAction ? (
           <Pressable onPress={labelAction.onPress} hitSlop={8} accessibilityRole="link">
-            <Text style={{ fontFamily: fonts.bodyMedium, fontSize: 13, color: colors.primary }}>{labelAction.label}</Text>
+            <Text style={{ fontFamily: fonts.headingMedium, fontSize: 12, color: colors.primary }}>{labelAction.label}</Text>
           </Pressable>
         ) : null}
       </View>
@@ -36,18 +36,18 @@ export const AuthTextInput = forwardRef<TextInputInstance, Props>(function AuthT
         style={{
           flexDirection: "row",
           alignItems: "center",
-          height: 50,
-          borderRadius: radius.md,
+          height: 48,
+          borderRadius: 14,
           borderWidth: 1,
           borderColor,
-          backgroundColor: colors.inputFill,
+          backgroundColor: colors.sheet,
           paddingHorizontal: 14,
         }}
       >
         {icon}
         <TextInput
           ref={ref}
-          placeholderTextColor={colors.textSubtle}
+          placeholderTextColor={colors.placeholder}
           secureTextEntry={password && hidden}
           autoCapitalize="none"
           autoCorrect={false}
@@ -59,7 +59,7 @@ export const AuthTextInput = forwardRef<TextInputInstance, Props>(function AuthT
             setFocused(false);
             onBlur?.(e);
           }}
-          style={[{ flex: 1, marginLeft: 10, fontFamily: fonts.body, fontSize: 15, color: colors.textPrimary, paddingVertical: 0 }, style]}
+          style={[{ flex: 1, marginLeft: 10, fontFamily: fonts.body, fontSize: 14, letterSpacing: -0.28, color: colors.textPrimary, paddingVertical: 0 }, style]}
           {...props}
         />
         {password ? (

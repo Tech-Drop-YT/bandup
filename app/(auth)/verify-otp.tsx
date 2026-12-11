@@ -113,8 +113,8 @@ export default function VerifyOtpRoute() {
                 height: 56,
                 borderRadius: radius.sm,
                 borderWidth: active ? 1.5 : 1,
-                borderColor: active ? colors.primary : filled ? colors.borderSelected : colors.inputBorder,
-                backgroundColor: colors.inputFill,
+                borderColor: active ? colors.primary : filled ? colors.borderSelected : colors.track,
+                backgroundColor: colors.sheet,
                 alignItems: "center",
                 justifyContent: "center",
               }}

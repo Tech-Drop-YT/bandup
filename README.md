@@ -35,17 +35,11 @@ State lives in `src/store/useOnboardingStore.ts`; every step uses `src/component
 - Screens: `app/(auth)/login.tsx` (Figma 1:2090), `signup.tsx`, `forgot-password.tsx`, `verify-otp.tsx` (the last three are first drafts), `app/auth/callback.tsx` (OAuth deep link), `app/paywall.tsx` (Figma 1:2155), `app/home.tsx` (placeholder with Sign out).
 - Draft database schema: `supabase/migrations/20261212000000_public_users.sql` (not applied anywhere yet).
 
-## Student photos
-All student photos are placeholder portraits. Export the matching "Photo" layer from Figma at 3x and replace the file with the same name:
-- `assets/images/welcome-ai-feedback.png` (Feature 1, round photo)
-- `assets/images/welcome-listening.png` (Feature 2, rounded rectangle)
-- `assets/images/welcome-visa-band.png` (Feature 3, arch)
-- `assets/images/onboarding-academic.png`, `assets/images/onboarding-general.png` (Onboarding 1 cards)
-- `assets/images/band-6-0.png`, `band-6-5.png`, `band-7-0.png`, `band-7-5.png`, `band-8-0.png` (Onboarding 2 cards)
-- `assets/images/diagnostic-listening-bg.png` (Band Check 1 media card)
-- `assets/images/paywall-students.png` (Paywall hero photo)
+## Photos
+All photos are the real images from the Figma file, exported to `assets/images/*.jpg` (about 3x the size they're shown at). To change one, replace the file with the same name. `home-avatar.jpg` and `practice-*.jpg` are ready for the Home and Practice tabs.
 
-Keep the file names and the code picks them up.
+## Screens added to Figma
+Screens that weren't in Figma yet are added to the "App Flow" section in a second row under Login: Sign Up, Forgot Password, Verify Code, Set New Password. Edit them in Figma and ask for the app to follow.
 
 ## Supabase
 Copy `.env.example` to `.env` and fill in your project URL and anon key. The client is created lazily, so the app runs without them (sign-in then shows a "not set up" message).

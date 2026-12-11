@@ -7,7 +7,7 @@ import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useFonts } from "expo-font";
 import { Fredoka_600SemiBold } from "@expo-google-fonts/fredoka";
-import { Nunito_700Bold, Nunito_800ExtraBold } from "@expo-google-fonts/nunito";
+import { Nunito_500Medium, Nunito_700Bold, Nunito_800ExtraBold } from "@expo-google-fonts/nunito";
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from "@expo-google-fonts/inter";
 import { useAuthStore } from "@/store/useAuthStore";
 import { colors } from "@/theme/tokens";
@@ -17,6 +17,7 @@ SplashScreen.preventAutoHideAsync().catch(() => {});
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
     Fredoka_600SemiBold,
+    Nunito_500Medium,
     Nunito_700Bold,
     Nunito_800ExtraBold,
     Inter_400Regular,

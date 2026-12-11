@@ -13,9 +13,9 @@ export const HERO_H = 397;
  * frames into assets/images/ with the same file names to replace them.
  */
 const photos = {
-  aiFeedback: require("../../../assets/images/welcome-ai-feedback.png"),
-  listening: require("../../../assets/images/welcome-listening.png"),
-  visaBand: require("../../../assets/images/welcome-visa-band.png"),
+  aiFeedback: require("../../../assets/images/welcome-ai-feedback.jpg"),
+  listening: require("../../../assets/images/welcome-listening.jpg"),
+  visaBand: require("../../../assets/images/welcome-visa-band.jpg"),
 };
 
 export function HeroCanvas({ scale, children }: { scale: number; children: React.ReactNode }) {

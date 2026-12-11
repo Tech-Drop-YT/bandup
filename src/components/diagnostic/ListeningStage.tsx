@@ -8,7 +8,7 @@ import { useDiagnosticStore } from "@/store/useDiagnosticStore";
 import { colors, fonts, radius } from "@/theme/tokens";
 import { QuestionBlock } from "./QuestionBlock";
 
-const bg = require("../../../assets/images/diagnostic-listening-bg.png");
+const bg = require("../../../assets/images/diagnostic-listening-bg.jpg");
 
 /**
  * Plays the tour exactly once: no pause, no seek, no replay. With no bundled
@@ -74,7 +74,7 @@ export function ListeningStage() {
   return (
     <>
       <View style={styles.media}>
-        <Image source={bg} style={StyleSheet.absoluteFill} resizeMode="cover" />
+        <Image source={bg} style={[StyleSheet.absoluteFill, { width: "100%", height: "100%" }]} resizeMode="cover" />
         <LinearGradient colors={["rgba(5,12,38,0)", "rgba(5,12,38,0.55)"]} style={StyleSheet.absoluteFill} />
         <View style={styles.mediaTop}>
           <View style={styles.oncePill}>
@@ -177,7 +177,7 @@ function LockIcon() {
 }
 
 const styles = StyleSheet.create({
-  media: { height: 200, borderRadius: radius.card, overflow: "hidden", justifyContent: "space-between", padding: 12, backgroundColor: "#3B3029" },
+  media: { aspectRatio: 345 / 217, borderRadius: radius.card, overflow: "hidden", justifyContent: "space-between", padding: 12, backgroundColor: "#3B3029" },
   mediaTop: { flexDirection: "row", justifyContent: "space-between" },
   oncePill: { flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: colors.accentYellow, borderRadius: 999, paddingVertical: 4, paddingHorizontal: 10 },
   onceText: { fontFamily: fonts.heading, fontSize: 12, color: "#422006" },
