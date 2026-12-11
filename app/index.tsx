@@ -7,7 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { KiloHead } from "@/components/mascot/KiloHead";
 import { Sparkle } from "@/components/Sparkle";
 import { Wordmark } from "@/components/Wordmark";
-import { useAppStore } from "@/store/useAppStore";
+import { useAuthStore } from "@/store/useAuthStore";
 import { colors } from "@/theme/tokens";
 
 /** Time on the splash before moving on, in ms. */
@@ -37,7 +37,6 @@ const SPARKLES = [
 export default function SplashRoute() {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const isSignedIn = useAppStore((s) => s.isSignedIn);
 
   const scale = Math.min(width / DESIGN_W, height / DESIGN_H);
   const canvasLeft = (width - DESIGN_W * scale) / 2;
@@ -74,17 +73,26 @@ export default function SplashRoute() {
     );
     twinkleLoops.forEach((loop) => loop.start());
 
+    let unsubscribe: (() => void) | undefined;
     const timer = setTimeout(() => {
-      // Once auth is wired, signed-in users go straight to the main tabs here.
-      router.replace(isSignedIn ? "/welcome" : "/welcome");
+      // Signed-in users (saved session) skip the welcome carousel.
+      const go = (signedIn: boolean) => router.replace(signedIn ? "/home" : "/welcome");
+      const auth = useAuthStore.getState();
+      if (auth.initialized) return go(auth.session != null);
+      unsubscribe = useAuthStore.subscribe((s) => {
+        if (!s.initialized) return;
+        unsubscribe?.();
+        go(s.session != null);
+      });
     }, SPLASH_DURATION);
 
     return () => {
       clearTimeout(timer);
+      unsubscribe?.();
       floatLoop.stop();
       twinkleLoops.forEach((loop) => loop.stop());
     };
-  }, [entrance, float, twinkles, isSignedIn]);
+  }, [entrance, float, twinkles]);
 
   const artStyle = {
     opacity: entrance,

@@ -1,0 +1,80 @@
+import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { GoogleLogo } from "@/components/icons";
+import { colors, fonts, radius } from "@/theme/tokens";
+
+/** Outlined "Continue with Google" pill. */
+export function GoogleButton({ onPress, loading = false, label = "Continue with Google" }: { onPress: () => void; loading?: boolean; label?: string }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={loading}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={({ pressed }) => ({
+        height: 52,
+        borderRadius: radius.pill,
+        borderWidth: 1.5,
+        borderColor: colors.inputBorder,
+        backgroundColor: pressed ? colors.inputFill : colors.surface,
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "center",
+      })}
+    >
+      {loading ? (
+        <ActivityIndicator color={colors.primary} />
+      ) : (
+        <>
+          <GoogleLogo size={20} />
+          <Text style={{ fontFamily: fonts.bodySemibold, fontSize: 16, color: colors.textPrimary, marginLeft: 10 }}>{label}</Text>
+        </>
+      )}
+    </Pressable>
+  );
+}
+
+/** Thin rule with centred caption, e.g. "or log in with email". */
+export function OrDivider({ label }: { label: string }) {
+  return (
+    <View style={{ flexDirection: "row", alignItems: "center", marginVertical: 20 }}>
+      <View style={{ flex: 1, height: 1, backgroundColor: colors.border }} />
+      <Text style={{ fontFamily: fonts.body, fontSize: 12, color: colors.textMuted, marginHorizontal: 12 }}>{label}</Text>
+      <View style={{ flex: 1, height: 1, backgroundColor: colors.border }} />
+    </View>
+  );
+}
+
+/** Red notice above the main button. */
+export function FormMessage({ message, tone = "error" }: { message: string | null; tone?: "error" | "info" }) {
+  if (!message) return null;
+  const isError = tone === "error";
+  return (
+    <View
+      accessibilityLiveRegion="polite"
+      style={{
+        borderRadius: radius.sm,
+        backgroundColor: isError ? "#FEF2F2" : colors.primaryTint,
+        paddingHorizontal: 14,
+        paddingVertical: 10,
+        marginBottom: 14,
+      }}
+    >
+      <Text style={{ fontFamily: fonts.body, fontSize: 13, lineHeight: 18, color: isError ? colors.error : colors.primaryDark }}>{message}</Text>
+    </View>
+  );
+}
+
+/** "Don't have an account? Sign up" style footer. */
+export function AuthFooter({ prompt, action, onPress }: { prompt: string; action: string; onPress: () => void }) {
+  return (
+    <View style={{ flexDirection: "row", justifyContent: "center", alignItems: "center" }}>
+      <Text style={{ fontFamily: fonts.body, fontSize: 15, color: colors.textMuted }}>{prompt} </Text>
+      <Pressable onPress={onPress} hitSlop={8} accessibilityRole="link">
+        <Text style={{ fontFamily: fonts.bodySemibold, fontSize: 15, color: colors.primary }}>{action}</Text>
+      </Pressable>
+    </View>
+  );
+}
+
+export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+export const MIN_PASSWORD = 8;

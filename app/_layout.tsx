@@ -9,6 +9,7 @@ import { useFonts } from "expo-font";
 import { Fredoka_600SemiBold } from "@expo-google-fonts/fredoka";
 import { Nunito_700Bold, Nunito_800ExtraBold } from "@expo-google-fonts/nunito";
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from "@expo-google-fonts/inter";
+import { useAuthStore } from "@/store/useAuthStore";
 import { colors } from "@/theme/tokens";
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -24,6 +25,11 @@ export default function RootLayout() {
   });
 
   const ready = fontsLoaded || fontError != null;
+
+  // Restore the saved Supabase session and start listening for sign-in changes.
+  useEffect(() => {
+    void useAuthStore.getState().init();
+  }, []);
 
   useEffect(() => {
     if (ready) SplashScreen.hideAsync().catch(() => {});
@@ -43,7 +49,9 @@ export default function RootLayout() {
       >
         <Stack.Screen name="index" />
         <Stack.Screen name="welcome" options={{ gestureEnabled: false }} />
-        <Stack.Screen name="(auth)/login" options={{ animation: "slide_from_right" }} />
+        <Stack.Screen name="(auth)" options={{ animation: "slide_from_right" }} />
+        <Stack.Screen name="auth/callback" />
+        <Stack.Screen name="home" options={{ gestureEnabled: false }} />
         <Stack.Screen name="onboarding" options={{ animation: "slide_from_right" }} />
         <Stack.Screen name="diagnostic" options={{ animation: "slide_from_right", gestureEnabled: false }} />
         <Stack.Screen name="paywall" options={{ animation: "slide_from_bottom" }} />

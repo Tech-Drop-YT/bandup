@@ -27,7 +27,13 @@ State lives in `src/store/useOnboardingStore.ts`; every step uses `src/component
 - Content and answer keys: `src/content/diagnostic.ts`. To use a real Listening recording, add it to `assets/audio/` and set `LISTENING.audio = require(...)`; until then a 10-second clip is simulated.
 - Scoring rules: `src/lib/scoring.ts` (local, strict, ready to swap for a Supabase Edge Function). Wrong or blank answers score 0.0, Writing under 15 unique words or gibberish scores 0.0, Speaking under 3 seconds scores 0.0, overall uses IELTS rounding.
 - All exam text goes through `src/components/ExamTextInput.tsx` (no autocorrect or suggestions).
-- `app/diagnostic/scoring.tsx` then `app/diagnostic/result.tsx`, which leads to the `app/paywall.tsx` placeholder.
+- `app/diagnostic/scoring.tsx` then `app/diagnostic/result.tsx`, which leads to the paywall.
+
+## Step 4: Login, auth and BandUp Pro paywall
+- `src/lib/supabase.ts`: AsyncStorage session persistence, auto refresh while the app is active, PKCE for Google.
+- `src/store/useAuthStore.ts`: session, user, profile (`public.users`), isLoading. On sign-in it loads the profile, saves the Google photo to `avatar_url` only when it is empty, and pushes the onboarding answers (`test_type`, `target_band`, `exam_date`, `daily_minutes`) when the Quick Band Check was finished on this device. `signOut()` clears the auth, onboarding and diagnostic stores.
+- Screens: `app/(auth)/login.tsx` (Figma 1:2090), `signup.tsx`, `forgot-password.tsx`, `verify-otp.tsx` (the last three are first drafts), `app/auth/callback.tsx` (OAuth deep link), `app/paywall.tsx` (Figma 1:2155), `app/home.tsx` (placeholder with Sign out).
+- Draft database schema: `supabase/migrations/20261212000000_public_users.sql` (not applied anywhere yet).
 
 ## Student photos
 All student photos are placeholder portraits. Export the matching "Photo" layer from Figma at 3x and replace the file with the same name:
@@ -37,11 +43,18 @@ All student photos are placeholder portraits. Export the matching "Photo" layer 
 - `assets/images/onboarding-academic.png`, `assets/images/onboarding-general.png` (Onboarding 1 cards)
 - `assets/images/band-6-0.png`, `band-6-5.png`, `band-7-0.png`, `band-7-5.png`, `band-8-0.png` (Onboarding 2 cards)
 - `assets/images/diagnostic-listening-bg.png` (Band Check 1 media card)
+- `assets/images/paywall-students.png` (Paywall hero photo)
 
 Keep the file names and the code picks them up.
 
 ## Supabase
-Copy `.env.example` to `.env` and fill in your project URL and anon key. The client is created lazily, so the app runs without them.
+Copy `.env.example` to `.env` and fill in your project URL and anon key. The client is created lazily, so the app runs without them (sign-in then shows a "not set up" message).
+
+To make sign-in work on your project:
+1. Run the draft SQL in `supabase/migrations/` (after reviewing it).
+2. Authentication → Providers → Google: turn it on with your Google OAuth client.
+3. Authentication → URL Configuration → Redirect URLs: add `bandup://auth/callback` and, for Expo Go, the `exp://…/--/auth/callback` URL that `Linking.createURL("auth/callback")` prints.
+4. Authentication → Email Templates: put `{{ .Token }}` in "Confirm signup" and "Reset Password" so emails carry the 6-digit code the app asks for.
 
 ## Notifications in Expo Go
 The permission prompt works in Expo Go. Push notifications themselves need a development build (`npx expo run:android` or `eas build --profile development`).

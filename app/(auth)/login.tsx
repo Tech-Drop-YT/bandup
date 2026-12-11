@@ -1,20 +1,92 @@
-import { Pressable, Text, View } from "react-native";
+import { useRef, useState } from "react";
+import { type TextInputInstance } from "react-native";
 import { router } from "expo-router";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { KiloHead } from "@/components/mascot/KiloHead";
-import { colors, typography } from "@/theme/tokens";
+import { AuthLayout } from "@/components/auth/AuthLayout";
+import { AuthTextInput } from "@/components/auth/AuthTextInput";
+import { AuthFooter, EMAIL_PATTERN, FormMessage, GoogleButton, OrDivider } from "@/components/auth/AuthBits";
+import { Button } from "@/components/Button";
+import { LockIcon, MailIcon } from "@/components/icons";
+import { useAuthStore } from "@/store/useAuthStore";
+import { colors } from "@/theme/tokens";
 
-/** Placeholder: the real login (Supabase auth) comes in a later step. */
+/** Login (Figma 1:2090). */
 export default function LoginRoute() {
-  const insets = useSafeAreaInsets();
+  const signInWithEmail = useAuthStore((s) => s.signInWithEmail);
+  const signInWithGoogle = useAuthStore((s) => s.signInWithGoogle);
+  const isLoading = useAuthStore((s) => s.isLoading);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState<"google" | "email" | null>(null);
+  const passwordRef = useRef<TextInputInstance>(null);
+
+  const canSubmit = EMAIL_PATTERN.test(email.trim()) && password.length > 0 && !isLoading;
+
+  async function onGoogle() {
+    setError(null);
+    setBusy("google");
+    try {
+      const { cancelled } = await signInWithGoogle();
+      if (!cancelled) router.replace("/home");
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function onLogin() {
+    if (!canSubmit) return;
+    setError(null);
+    setBusy("email");
+    try {
+      await signInWithEmail(email, password);
+      router.replace("/home");
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
   return (
-    <View className="flex-1 items-center justify-center bg-canvas px-5" style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}>
-      <KiloHead width={120} />
-      <Text style={[typography.h1, { color: colors.textPrimary, marginTop: 24 }]}>Welcome back</Text>
-      <Text style={[typography.body, { color: colors.textMuted, marginTop: 8, textAlign: "center" }]}>Login is coming soon.</Text>
-      <Pressable onPress={() => router.back()} className="mt-8 rounded-pill border border-line bg-surface px-6 py-3" accessibilityRole="button">
-        <Text style={[typography.button, { color: colors.textPrimary, fontSize: 16 }]}>Back</Text>
-      </Pressable>
-    </View>
+    <AuthLayout
+      title="Welcome Back"
+      subtitle="Sign in to continue your IELTS prep"
+      footer={<AuthFooter prompt="Don’t have an account?" action="Sign up" onPress={() => router.push("/(auth)/signup")} />}
+    >
+      <GoogleButton onPress={onGoogle} loading={busy === "google"} />
+      <OrDivider label="or log in with email" />
+      <AuthTextInput
+        label="Email Address"
+        icon={<MailIcon color={colors.textSubtle} />}
+        placeholder="you@example.com"
+        value={email}
+        onChangeText={setEmail}
+        keyboardType="email-address"
+        autoComplete="email"
+        textContentType="emailAddress"
+        returnKeyType="next"
+        onSubmitEditing={() => passwordRef.current?.focus()}
+        testID="login-email"
+      />
+      <AuthTextInput
+        ref={passwordRef}
+        label="Password"
+        labelAction={{ label: "Forgot password?", onPress: () => router.push({ pathname: "/(auth)/forgot-password", params: { email } }) }}
+        icon={<LockIcon color={colors.textSubtle} />}
+        placeholder="Enter your password"
+        password
+        value={password}
+        onChangeText={setPassword}
+        autoComplete="current-password"
+        textContentType="password"
+        returnKeyType="go"
+        onSubmitEditing={onLogin}
+        testID="login-password"
+      />
+      <FormMessage message={error} />
+      <Button label={busy === "email" ? "Logging in…" : "Log In"} onPress={onLogin} disabled={!canSubmit} testID="login-submit" />
+    </AuthLayout>
   );
 }
