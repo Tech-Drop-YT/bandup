@@ -1,0 +1,35 @@
+# BandUp: permanent project rules
+
+BandUp is an IELTS preparation app for Android (React Native + Expo). Follow these rules in every session.
+
+## Stack
+- Expo (TypeScript, strict) with **Expo Router**. Routes live in `app/` at the project root; non-route code lives in `src/`.
+- **NativeWind v4** (Tailwind 3.4) for styling. Theme values come from `src/theme/tokens.json`, shared by `tailwind.config.js` and `src/theme/tokens.ts`.
+- **Zustand** for app state (`src/store/`).
+- **Supabase** via `@supabase/supabase-js` (`src/lib/supabase.ts`, configured from `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY`).
+- Add packages with `npx expo install <pkg>` so versions match the Expo SDK. Stick to modules that run in Expo Go unless a dev build is agreed.
+- Import from `src/` with the `@/` alias, for example `import { colors } from "@/theme/tokens"`.
+
+## Design system (light-first)
+- Never hardcode a colour, radius or font that exists as a token. Use `src/theme/tokens.ts` or the matching NativeWind class.
+- Primary Blue: `#2563EB` (gradient `#2563EB` to `#1D4ED8` / `#1E3A8A`)
+- Primary Dark Text: `#0F172A`
+- Secondary Muted Text: `#64748B`
+- Screen Background: `#F8FAFC` / `#FFFFFF`
+- Card Border: `#E2E8F0`; Selected Border: `#0F172A` at 1.5px
+- Radius: `24px` for cards, `999px` (full pill) for primary CTA buttons
+- Accent yellow `#FACC15` (wordmark "up", sparkles)
+- Fonts: Fredoka (wordmark, numbers), Nunito Bold (headings), Inter (body, buttons)
+- Primary CTAs use `src/components/Button.tsx` (`variant="primary" | "secondary"`).
+
+## Mascot
+- "Kilo": a flat 2D dark charcoal cat with a bright Royal Blue (`#2563EB`) headband and expressive white eyes.
+- Mascot assets live in `assets/mascot/`. The vector component is `src/components/mascot/KiloHead.tsx`.
+- If a new pose has no image file yet, add a clean SVG/PNG placeholder so the app always compiles.
+
+## Design source
+- Figma: https://www.figma.com/design/tIBfLguEhXxGFbm2XTkArG/Untitled?node-id=1-154 (section "App Flow": Splash, Feature 1-3, Onboarding, Login, Home, Practice, Progress).
+- Figma uses `#2F6BFF` as primary; the code deliberately uses `#2563EB` from the tokens above.
+
+## Checks
+- Always run `npx tsc --noEmit` after edits and leave zero TypeScript errors.
