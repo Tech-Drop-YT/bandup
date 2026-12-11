@@ -6,6 +6,7 @@ type Props = {
   onPress: () => void;
   variant?: "primary" | "secondary";
   testID?: string;
+  disabled?: boolean;
 };
 
 /**
@@ -13,16 +14,24 @@ type Props = {
  * 2px secondary) mirrors the hard drop shadow in the Figma button and looks
  * the same on Android, where coloured shadows are not supported.
  */
-export function Button({ label, onPress, variant = "primary", testID }: Props) {
+export function Button({ label, onPress, variant = "primary", testID, disabled = false }: Props) {
   const isPrimary = variant === "primary";
   const lip = isPrimary ? 3 : 2;
   return (
-    <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} testID={testID} className="w-full">
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled }}
+      testID={testID}
+      className="w-full"
+    >
       {({ pressed }) => (
         <View
           style={{
             borderRadius: radius.pill,
-            backgroundColor: isPrimary ? colors.primaryShadow : colors.border,
+            backgroundColor: disabled ? (isPrimary ? "#9DB6F7" : colors.border) : isPrimary ? colors.primaryShadow : colors.border,
             paddingBottom: pressed ? 0 : lip,
             marginTop: pressed ? lip : 0,
           }}
@@ -31,7 +40,7 @@ export function Button({ label, onPress, variant = "primary", testID }: Props) {
             className="items-center justify-center rounded-pill"
             style={{
               paddingVertical: 16,
-              backgroundColor: isPrimary ? colors.primary : colors.surface,
+              backgroundColor: disabled ? (isPrimary ? "#B5C9FF" : colors.chip) : isPrimary ? colors.primary : colors.surface,
               borderWidth: isPrimary ? 0 : 1.5,
               borderColor: colors.border,
             }}

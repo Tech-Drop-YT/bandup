@@ -1,0 +1,120 @@
+import { create } from "zustand";
+import { LISTENING, READING, type TfngAnswer } from "@/content/diagnostic";
+import { scoreDiagnostic, type SkillScores } from "@/lib/scoring";
+
+export const STAGES = ["listening", "reading", "writing", "speaking"] as const;
+export type Stage = (typeof STAGES)[number];
+
+type DiagnosticState = {
+  /** Index into STAGES. */
+  stage: number;
+  /** Question index within the Listening / Reading stage. */
+  questionIndex: number;
+  listeningStarted: boolean;
+  listeningFinished: boolean;
+  listeningAnswers: (number | null)[];
+  readingAnswers: (TfngAnswer | null)[];
+  writingText: string;
+  speakingAudioUri: string | null;
+  speakingDurationSec: number;
+  skipped: Record<Stage, boolean>;
+  scores: SkillScores | null;
+
+  startListening: () => void;
+  finishListening: () => void;
+  answerListening: (question: number, option: number) => void;
+  answerReading: (question: number, answer: TfngAnswer) => void;
+  setWritingText: (text: string) => void;
+  setSpeakingRecording: (uri: string | null, durationSec: number) => void;
+  nextQuestion: () => void;
+  previousQuestion: () => boolean;
+  completeStage: () => void;
+  skipStage: () => void;
+  computeScores: () => SkillScores;
+  reset: () => void;
+};
+
+const initial = () => ({
+  stage: 0,
+  questionIndex: 0,
+  listeningStarted: false,
+  listeningFinished: false,
+  listeningAnswers: LISTENING.questions.map(() => null) as (number | null)[],
+  readingAnswers: READING.questions.map(() => null) as (TfngAnswer | null)[],
+  writingText: "",
+  speakingAudioUri: null as string | null,
+  speakingDurationSec: 0,
+  skipped: { listening: false, reading: false, writing: false, speaking: false },
+  scores: null as SkillScores | null,
+});
+
+function questionCount(stage: number): number {
+  if (STAGES[stage] === "listening") return LISTENING.questions.length;
+  if (STAGES[stage] === "reading") return READING.questions.length;
+  return 1;
+}
+
+export const useDiagnosticStore = create<DiagnosticState>((set, get) => ({
+  ...initial(),
+
+  startListening: () => set({ listeningStarted: true }),
+  finishListening: () => set({ listeningFinished: true }),
+  answerListening: (question, option) =>
+    set((s) => {
+      if (!s.listeningStarted) return s; // answers unlock on play
+      const listeningAnswers = [...s.listeningAnswers];
+      listeningAnswers[question] = option;
+      return { listeningAnswers };
+    }),
+  answerReading: (question, answer) =>
+    set((s) => {
+      const readingAnswers = [...s.readingAnswers];
+      readingAnswers[question] = answer;
+      return { readingAnswers };
+    }),
+  setWritingText: (writingText) => set({ writingText }),
+  setSpeakingRecording: (speakingAudioUri, speakingDurationSec) => set({ speakingAudioUri, speakingDurationSec }),
+
+  nextQuestion: () => {
+    const { stage, questionIndex } = get();
+    if (questionIndex < questionCount(stage) - 1) set({ questionIndex: questionIndex + 1 });
+    else get().completeStage();
+  },
+  /** Returns false when already at the first question of the first stage. */
+  previousQuestion: () => {
+    const { stage, questionIndex } = get();
+    if (questionIndex > 0) {
+      set({ questionIndex: questionIndex - 1 });
+      return true;
+    }
+    if (stage > 0) {
+      const prev = stage - 1;
+      set({ stage: prev, questionIndex: questionCount(prev) - 1 });
+      return true;
+    }
+    return false;
+  },
+  completeStage: () => set((s) => ({ stage: Math.min(STAGES.length, s.stage + 1), questionIndex: 0 })),
+  skipStage: () =>
+    set((s) => {
+      const key = STAGES[s.stage];
+      if (!key) return s;
+      return { skipped: { ...s.skipped, [key]: true }, stage: s.stage + 1, questionIndex: 0 };
+    }),
+
+  computeScores: () => {
+    const s = get();
+    const scores = scoreDiagnostic({
+      listeningAnswers: s.listeningAnswers,
+      readingAnswers: s.readingAnswers,
+      writingText: s.writingText,
+      speakingAudioUri: s.speakingAudioUri,
+      speakingDurationSec: s.speakingDurationSec,
+      skipped: s.skipped,
+      allowSimulatedSpeaking: __DEV__,
+    });
+    set({ scores });
+    return scores;
+  },
+  reset: () => set(initial()),
+}));

@@ -17,7 +17,8 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.bandup.app"
+      "package": "com.bandup.app",
+      "softwareKeyboardLayoutMode": "resize"
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -38,6 +39,12 @@
         "expo-notifications",
         {
           "color": "#2F6BFF"
+        }
+      ],
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "BandUp uses the microphone to record your Speaking answers for scoring."
         }
       ]
     ],
