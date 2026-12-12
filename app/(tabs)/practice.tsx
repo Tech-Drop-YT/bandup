@@ -61,8 +61,8 @@ export default function PracticeTab() {
   }, [filter, tests, weaknesses]);
 
   const skills: { module: Module; photo: ImageSourcePropType; photoHeight: number; chip: string; chipBg: string; chipFg: string; sub: string }[] = [
-    { module: "listening", photo: require("../../assets/images/practice-listening.jpg"), photoHeight: 101, chip: `${count("listening")} tests`, chipBg: "#E0ECFF", chipFg: "#2F6BFF", sub: "UK, US & AU audio" },
-    { module: "reading", photo: require("../../assets/images/practice-reading.jpg"), photoHeight: 76, chip: `${count("reading")} texts`, chipBg: "#D1FAE5", chipFg: "#047857", sub: "T/F/NG & passages" },
+    { module: "listening", photo: require("../../assets/images/practice-listening.jpg"), photoHeight: 101, chip: plural(count("listening"), "test"), chipBg: "#E0ECFF", chipFg: "#2F6BFF", sub: "UK, US & AU audio" },
+    { module: "reading", photo: require("../../assets/images/practice-reading.jpg"), photoHeight: 76, chip: plural(count("reading"), "text"), chipBg: "#D1FAE5", chipFg: "#047857", sub: "T/F/NG & passages" },
     { module: "writing", photo: require("../../assets/images/practice-writing.jpg"), photoHeight: 76, chip: "AI Band 8", chipBg: "#FEF3C7", chipFg: "#B45309", sub: "Task 1 & 2 feedback" },
     { module: "speaking", photo: require("../../assets/images/practice-speaking.jpg"), photoHeight: 76, chip: `${credits} left`, chipBg: "#EDE9FE", chipFg: "#6D28D9", sub: "3-part mock call" },
   ];
@@ -77,7 +77,7 @@ export default function PracticeTab() {
           </Text>
           <View style={styles.credits} accessible accessibilityLabel={`${credits} AI credits`}>
             <SvgXml xml={PRACTICE_ICONS.credit} width={13} height={13} />
-            <Text style={styles.creditsText}>{credits} AI Credits</Text>
+            <Text style={styles.creditsText}>{credits} AI {credits === 1 ? "Credit" : "Credits"}</Text>
           </View>
         </View>
         <View style={styles.filters}>
@@ -155,7 +155,7 @@ export default function PracticeTab() {
           </View>
           <View style={styles.mini}>
             <Text style={styles.miniTitle}>Practice Tests</Text>
-            <Text style={[styles.small, { color: colors.primary }]}>Browse all {tests.length} drills ›</Text>
+            <Text style={[styles.small, { color: colors.primary }]}>Browse all {plural(tests.length, "drill")} ›</Text>
           </View>
         </View>
 
@@ -241,3 +241,8 @@ const styles = StyleSheet.create({
   vault: { minHeight: 56, flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: colors.surface, borderRadius: 16, borderWidth: 1, borderColor: colors.track, paddingVertical: 10, paddingHorizontal: 14 },
   vaultTile: { width: 34, height: 34, borderRadius: 10, backgroundColor: "#E0E7FF", alignItems: "center", justifyContent: "center" },
 });
+
+/** "1 test", "12 tests". */
+function plural(n: number, word: string): string {
+  return `${n} ${word}${n === 1 ? "" : "s"}`;
+}

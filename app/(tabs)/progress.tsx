@@ -4,7 +4,7 @@ import { router } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import Svg, { Circle, Defs, Line, LinearGradient as SvgGradient, Path, Stop } from "react-native-svg";
+import Svg, { Circle, Defs, G, Line, LinearGradient as SvgGradient, Path, Stop } from "react-native-svg";
 import { SvgXml } from "react-native-svg";
 import { PROGRESS_ICONS, tint } from "@/components/tabs/tabIcons";
 import { bandTrend, humanizeTag, latestBands, MODULES, useDashboard, type Attempt, type Module, type TrendPoint, type TrendRange } from "@/lib/dashboard";
@@ -182,6 +182,11 @@ function Card({ children }: { children: React.ReactNode }) {
 }
 
 const CHART_H = 150;
+
+/** Keeps NaN / Infinity out of SVG coordinates (empty or flat data). */
+function safeFinite(n: number, fallback: number): number {
+  return Number.isFinite(n) ? n : fallback;
+}
 const Y_LOW = 103.2; // lowest grid line
 const Y_TARGET = 35; // dashed target line
 
@@ -190,8 +195,10 @@ function TrendChart({ points, target }: { points: TrendPoint[]; target: number }
   const vals = points.map((p) => p.band).filter((b): b is number => b != null);
   const hi = Math.max(target, ...vals);
   const lo = Math.min(Math.floor(Math.min(target - 1.5, ...vals) * 2) / 2, hi - 0.5);
-  const y = (b: number) => Y_LOW - ((b - lo) * (Y_LOW - Y_TARGET)) / (hi - lo);
-  const x = (i: number) => 8 + (i * (w - 16)) / (points.length - 1);
+  const span = hi - lo > 0 ? hi - lo : 1;
+  const y = (b: number) => safeFinite(Y_LOW - ((b - lo) * (Y_LOW - Y_TARGET)) / span, Y_LOW);
+  const x = (i: number) => safeFinite(8 + (i * (w - 16)) / Math.max(1, points.length - 1), 8);
+  const todayIdx = points.findIndex((p) => p.isToday);
   const grid = [lo, lo + 0.5, lo + 1].filter((g) => g < hi - 0.01);
 
   const pts = points.map((p, i) => (p.band != null ? { x: x(i), y: y(p.band), p } : null)).filter((v): v is { x: number; y: number; p: TrendPoint } => v != null);
@@ -224,7 +231,10 @@ function TrendChart({ points, target }: { points: TrendPoint[]; target: number }
         {line ? <Path d={line} stroke={colors.primary} strokeWidth={3} strokeLinecap="round" fill="none" /> : null}
         {pts.map((pt, i) =>
           i === lastIdx ? (
-            <Circle key={i} cx={pt.x} cy={pt.y} r={5.5} fill={colors.primary} stroke="#FFFFFF" strokeWidth={3} />
+            <G key={i}>
+              <Circle cx={pt.x} cy={pt.y} r={11} fill={colors.primary} fillOpacity={0.15} />
+              <Circle cx={pt.x} cy={pt.y} r={5.5} fill={colors.primary} stroke="#FFFFFF" strokeWidth={2.5} />
+            </G>
           ) : pt.p.hasAttempt || i === 0 ? (
             <Circle key={i} cx={pt.x} cy={pt.y} r={3.5} fill="#FFFFFF" stroke={colors.primary} strokeWidth={2} />
           ) : null,
@@ -234,7 +244,7 @@ function TrendChart({ points, target }: { points: TrendPoint[]; target: number }
         <Text style={styles.targetText}>Target {target.toFixed(1)}</Text>
       </View>
       {points.map((p, i) => (
-        <Text key={i} style={[styles.axis, { left: x(i) - 20, color: i === points.length - 1 ? colors.ink : colors.placeholder }]}>
+        <Text key={i} style={[styles.axis, { left: x(i) - 20, color: i === (todayIdx >= 0 ? todayIdx : points.length - 1) ? colors.ink : colors.placeholder }]}>
           {p.label}
         </Text>
       ))}
@@ -280,9 +290,16 @@ const styles = StyleSheet.create({
   delta: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: "#DDF7EE", borderRadius: 14, paddingVertical: 6, paddingLeft: 10, paddingRight: 12 },
   deltaText: { fontFamily: fonts.heading, fontSize: 14, lineHeight: 18, color: "#0E804B" },
 
-  segments: { height: 42, flexDirection: "row", gap: 4, padding: 4, borderRadius: 14, backgroundColor: colors.chip },
-  segment: { flex: 1, borderRadius: 10, alignItems: "center", justifyContent: "center" },
-  segmentOn: { backgroundColor: colors.surface },
+  segments: { height: 44, flexDirection: "row", gap: 4, padding: 4, borderRadius: 16, backgroundColor: "#EEF2F7" },
+  segment: { flex: 1, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  segmentOn: {
+    backgroundColor: colors.surface,
+    shadowColor: "#0F172A",
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 2,
+  },
   segmentText: { fontFamily: fonts.heading, fontSize: 14, lineHeight: 18 },
 
   cardLip: { borderRadius: 20, backgroundColor: colors.track, paddingBottom: 3 },
@@ -304,8 +321,8 @@ const styles = StyleSheet.create({
   legendLabel: { fontFamily: fonts.heading, fontSize: 14, lineHeight: 18, color: colors.chipInk },
   legendValue: { fontFamily: fonts.heading, fontSize: 18, lineHeight: 24, letterSpacing: -0.5, color: colors.ink },
 
-  weakItem: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: colors.sheet, borderRadius: 14, paddingVertical: 8, paddingHorizontal: 12 },
-  weakTile: { width: 36, height: 36, borderRadius: 10, alignItems: "center", justifyContent: "center" },
+  weakItem: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: "#F8FAFC", borderRadius: 14, paddingVertical: 8, paddingHorizontal: 12 },
+  weakTile: { width: 40, height: 40, borderRadius: 10, alignItems: "center", justifyContent: "center" },
   weakTitle: { fontFamily: fonts.heading, fontSize: 16, lineHeight: 18, color: colors.ink },
   drillLip: { borderRadius: 16, backgroundColor: colors.primaryShadow, paddingBottom: 3 },
   drill: { borderRadius: 16, backgroundColor: colors.primary, paddingVertical: 7, paddingHorizontal: 14 },

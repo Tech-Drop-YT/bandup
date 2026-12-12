@@ -149,30 +149,44 @@ export function overallFrom(bands: Record<Module, number | null>): number | null
 }
 
 export type TrendRange = "7d" | "30d" | "all";
-export type TrendPoint = { label: string; band: number | null; hasAttempt: boolean };
+export type TrendPoint = { label: string; band: number | null; hasAttempt: boolean; isToday: boolean };
 
 const WEEKDAY = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MONTH = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** Seven points: the estimated overall band at the end of each bucket. */
 export function bandTrend(attempts: Attempt[], range: TrendRange, now = new Date()): TrendPoint[] {
-  const end = new Date(now);
-  end.setHours(23, 59, 59, 999);
   const day = 24 * 60 * 60 * 1000;
+  const today = new Date(now);
+  today.setHours(23, 59, 59, 999);
+  if (range === "7d") {
+    // This calendar week, Mon to Sun. Days after today have no band yet.
+    const mondayOffset = (today.getDay() + 6) % 7;
+    return Array.from({ length: 7 }, (_, i) => {
+      const dayEnd = today.getTime() + (i - mondayOffset) * day;
+      const d = new Date(dayEnd);
+      const future = i > mondayOffset;
+      const hasAttempt = attempts.some((a) => {
+        const t = new Date(a.created_at).getTime();
+        return t > dayEnd - day && t <= dayEnd;
+      });
+      return { label: WEEKDAY[d.getDay()], band: future ? null : overallFrom(latestBands(attempts, dayEnd)), hasAttempt, isToday: i === mondayOffset };
+    });
+  }
+  const end = today;
   const first = attempts.length ? new Date(attempts[0].created_at).getTime() : end.getTime() - 6 * day;
-  const span = range === "7d" ? 7 * day : range === "30d" ? 30 * day : Math.max(7 * day, end.getTime() - first + day);
+  const span = range === "30d" ? 30 * day : Math.max(7 * day, end.getTime() - first + day);
   const step = span / 7;
   const points: TrendPoint[] = [];
   for (let i = 0; i < 7; i++) {
     const bucketEnd = end.getTime() - (6 - i) * step;
     const bucketStart = bucketEnd - step;
     const d = new Date(bucketEnd);
-    const label = range === "7d" ? WEEKDAY[d.getDay()] : `${d.getDate()} ${MONTH[d.getMonth()]}`;
     const hasAttempt = attempts.some((a) => {
       const t = new Date(a.created_at).getTime();
       return t > bucketStart && t <= bucketEnd;
     });
-    points.push({ label, band: overallFrom(latestBands(attempts, bucketEnd)), hasAttempt });
+    points.push({ label: `${d.getDate()} ${MONTH[d.getMonth()]}`, band: overallFrom(latestBands(attempts, bucketEnd)), hasAttempt, isToday: i === 6 });
   }
   return points;
 }

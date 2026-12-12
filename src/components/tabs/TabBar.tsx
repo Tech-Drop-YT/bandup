@@ -29,7 +29,7 @@ export function TabBar({ state, navigateToTab }: BottomTabBarProps) {
       <LinearGradient
         colors={["rgba(242,245,250,0)", "rgba(242,245,250,0.92)", colors.sheet]}
         locations={[0, 0.55, 1]}
-        style={[styles.fade, { height: 62 + bottom + 40 }]}
+        style={[styles.fade, { height: 66 + bottom + 40 }]}
         pointerEvents="none"
       />
       <View style={[styles.pill, { marginBottom: bottom }]}>
@@ -49,7 +49,7 @@ export function TabBar({ state, navigateToTab }: BottomTabBarProps) {
               hitSlop={4}
               style={styles.tab}
             >
-              <View style={[styles.active, focused && { backgroundColor: colors.primary }]}>
+              <View style={[styles.active, { backgroundColor: focused ? colors.primary : "transparent" }]}>
                 <SvgXml xml={tint(TAB_ICONS[tab.icon], focused ? "#FFFFFF" : INACTIVE)} width={22} height={22} />
               </View>
             </Pressable>
@@ -64,11 +64,12 @@ const styles = StyleSheet.create({
   wrap: { position: "absolute", left: 0, right: 0, bottom: 0, alignItems: "center" },
   fade: { position: "absolute", left: 0, right: 0, bottom: 0 },
   pill: {
+    height: 66,
     flexDirection: "row",
     alignItems: "center",
-    gap: 2,
-    padding: 6,
-    borderRadius: 999,
+    gap: 4,
+    paddingHorizontal: 6,
+    borderRadius: 33,
     backgroundColor: "#FFFFFF",
     borderWidth: 1,
     borderColor: "#E2E8F0",
@@ -78,6 +79,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 8 },
     elevation: 8,
   },
-  tab: { width: 60, height: 50, alignItems: "center", justifyContent: "center" },
-  active: { width: 60, height: 50, borderRadius: 25, alignItems: "center", justifyContent: "center" },
+  tab: { width: 58, height: 54, alignItems: "center", justifyContent: "center" },
+  // Explicit circle (not a stretched pill) so the active tab never renders as a square.
+  active: { width: 54, height: 54, borderRadius: 27, overflow: "hidden", alignItems: "center", justifyContent: "center" },
 });
