@@ -68,8 +68,9 @@ export default function ScoringRoute() {
       : allDone
         ? scores.overall
         : overallBand(doneSkills.map((k) => scores[k]));
-  // 25% per finished skill; full ring once all 4 are scored.
-  const progress = doneSkills.length / ROWS.length;
+  // Ring shows the running band as a share of the IELTS max (Band 4.5 fills half the ring).
+  const MAX_BAND = 9.0;
+  const progress = Math.min(1, Math.max(0, (liveBand ?? 0) / MAX_BAND));
 
   // Paywall (when PAYWALL_ENABLED) comes after sign-up via goAfterAuth, and ProGate guards the tabs.
   const toPlan = () => (isSignedIn ? router.replace("/home") : router.push("/(auth)/signup"));

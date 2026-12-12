@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 import { SvgXml } from "react-native-svg";
-import Animated, { Easing, useAnimatedProps, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import Animated, { useAnimatedProps, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { KILO_SCORING_SVG, SPARKLE_STAR_PATH } from "@/components/diagnostic/scoringArt";
 import { SPARKLE_COLOR } from "@/components/splash/splashArt";
 import { colors, fonts } from "@/theme/tokens";
@@ -13,6 +13,8 @@ const C = 2 * Math.PI * R;
 const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 /** Navy arc and score pill (the person asked for #0F172A). */
 const NAVY = "#0F172A";
+/** Unfilled ring track, light gray so the band share reads against the full circle. */
+const TRACK = "#E2E8F0";
 
 /**
  * Figma "Frame 57" (167x177) in Scoring · In Progress (1:1731):
@@ -23,7 +25,7 @@ export function ScoringHero({ band, progress = 0 }: { band?: number | null; prog
   const p = useSharedValue(0);
   const chip = useSharedValue(0);
   useEffect(() => {
-    p.value = withTiming(Math.max(0, Math.min(1, progress)), { duration: 600, easing: Easing.out(Easing.cubic) });
+    p.value = withTiming(Math.max(0, Math.min(1, progress)), { duration: 600 });
   }, [p, progress]);
   const hasBand = band != null;
   useEffect(() => {
@@ -42,7 +44,7 @@ export function ScoringHero({ band, progress = 0 }: { band?: number | null; prog
   return (
     <View style={styles.hero}>
       <Svg width={RING} height={RING} style={styles.ring}>
-        <Circle cx={RING / 2} cy={RING / 2} r={R} stroke="#FFFFFF" strokeWidth={10} fill="none" />
+        <Circle cx={RING / 2} cy={RING / 2} r={R} stroke={TRACK} strokeWidth={10} fill="none" />
         <AnimatedCircle
           cx={RING / 2}
           cy={RING / 2}
