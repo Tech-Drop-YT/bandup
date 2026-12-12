@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Image, StyleSheet, View, useWindowDimensions } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { router } from "expo-router";
@@ -57,8 +57,16 @@ export default function SplashRoute() {
   const float = useSharedValue(0);
   const wordmark = useSharedValue(0);
   const sparkles = [useSharedValue(0), useSharedValue(0), useSharedValue(0)];
+  // The comet is a large PNG that decodes slower than the Kilo SVG. Launch only once it has
+  // loaded, so Kilo and the trail always fly in as one piece (fallback after 1.2s).
+  const [trailReady, setTrailReady] = useState(false);
+  useEffect(() => {
+    const fallback = setTimeout(() => setTrailReady(true), 1200);
+    return () => clearTimeout(fallback);
+  }, []);
 
   useEffect(() => {
+    if (!trailReady) return;
     // Comet + Kilo fire in from off-screen bottom-left as one unit.
     launch.value = withTiming(1, { duration: LAUNCH_MS, easing: Easing.out(Easing.exp) });
     // Speed burst on arrival: a quick glow and scale pulse.
@@ -93,7 +101,7 @@ export default function SplashRoute() {
     };
     // Shared values are stable for the life of the screen.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [trailReady]);
 
   const unitStyle = useAnimatedStyle(() => {
     const p = launch.value;
@@ -121,6 +129,8 @@ export default function SplashRoute() {
       <Animated.View pointerEvents="none" style={[{ position: "absolute", left: 0, top: 0, width, height: DESIGN_H * s }, unitStyle]}>
         <Image
           source={TRAIL}
+          onLoad={() => setTrailReady(true)}
+          fadeDuration={0}
           style={{ position: "absolute", left: TRAIL_BOX.x * s, top: TRAIL_BOX.y * s, width: TRAIL_BOX.w * s, height: TRAIL_BOX.h * s }}
           resizeMode="stretch"
         />

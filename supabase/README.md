@@ -9,8 +9,9 @@ Supabase Dashboard -> SQL Editor -> New query. Paste and run each file, in this 
 1. `migrations/20261212000000_public_users.sql` (profile, plan status, streak, entitlement helpers)
 2. `migrations/20261212000100_learning_tables.sql` (tests_bank, user_attempts, weakness_tracker, daily_roadmap, mistake_vault)
 3. `migrations/20261212000200_storage.sql` (avatars + speaking-recordings buckets and policies)
+4. `migrations/20261212000300_diagnostic_progress.sql` (saves the Quick Band Check per user so Home resumes after login)
 
-All three are idempotent: safe to re-run, they keep existing rows and seeded tests, and they
+All four are idempotent: safe to re-run, they keep existing rows and seeded tests, and they
 upgrade tables created from the PRD schema (drops only `users.explanation_lang`).
 
 Plan columns (`plan_status`, `plan_expires_at`, `speaking_credits`, `streak_count`) can't be

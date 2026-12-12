@@ -72,7 +72,8 @@ export default function HomeTab() {
   const streak = profile?.streak_count ?? 0;
   const name = profile?.full_name ?? (user?.user_metadata?.full_name as string | undefined) ?? user?.email ?? "";
   const tasks = (roadmap.length ? roadmap : DEFAULT_TASKS).slice(0, 3);
-  const checkDone = localScores != null || attempts.some((a) => a.mode === "diagnostic");
+  // Saved on the account (survives logout/login), or just taken on this phone.
+  const checkDone = localScores != null || profile?.diagnostic_completed_at != null || attempts.some((a) => a.mode === "diagnostic");
 
   // Node states: everything before the first unfinished step is done, that step is active, the rest locked.
   const nodes = useMemo<PathNode[]>(() => {

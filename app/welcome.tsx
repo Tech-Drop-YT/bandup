@@ -1,5 +1,5 @@
-import { useRef } from "react";
-import { Animated, Image, Text, View, useWindowDimensions, type ImageSourcePropType, type ListRenderItem } from "react-native";
+import { useEffect, useRef, useState } from "react";
+import { Animated, FlatList, Image, Text, View, useWindowDimensions, type ImageSourcePropType, type ListRenderItem } from "react-native";
 import { router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -49,6 +49,8 @@ const TITLE_TO_BODY = 16;
 const BODY_H = 44;
 const BODY_TO_CTA = 24;
 const CTA_H = 54 + 3 + 13 + 58 + 2; // two buttons, their lips and the 16px gap
+/** Auto-advance to the next slide after this long on one slide, in ms. */
+const AUTO_ADVANCE_MS = 3000;
 const CONTENT_H = DOT + PAGER_TO_TITLE + TITLE_H + TITLE_TO_BODY + BODY_H + BODY_TO_CTA + CTA_H;
 
 export default function WelcomeRoute() {
@@ -56,6 +58,20 @@ export default function WelcomeRoute() {
   const insets = useSafeAreaInsets();
   const markWelcomeSeen = useAppStore((s) => s.markWelcomeSeen);
   const scrollX = useRef(new Animated.Value(0)).current;
+  const listRef = useRef<FlatList<Slide>>(null);
+  const [index, setIndex] = useState(0);
+  const [dragging, setDragging] = useState(false);
+
+  // Carousel: move to the next slide every 3s (wrapping to the first); a swipe restarts the timer.
+  useEffect(() => {
+    if (dragging) return;
+    const t = setTimeout(() => {
+      const next = (index + 1) % SLIDES.length;
+      listRef.current?.scrollToOffset({ offset: next * width, animated: true });
+      setIndex(next);
+    }, AUTO_ADVANCE_MS);
+    return () => clearTimeout(t);
+  }, [index, dragging, width]);
 
   // Figma: 45px from the secondary button lip to the bottom, with a 34px home indicator.
   const bottomPad = insets.bottom > 0 ? insets.bottom + 11 : 20;
@@ -87,6 +103,7 @@ export default function WelcomeRoute() {
 
       <View style={{ height: slideH }}>
         <Animated.FlatList
+          ref={listRef}
           data={SLIDES}
           keyExtractor={(s) => s.key}
           renderItem={renderItem}
@@ -97,6 +114,12 @@ export default function WelcomeRoute() {
           getItemLayout={(_, index) => ({ length: width, offset: width * index, index })}
           onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], { useNativeDriver: false })}
           scrollEventThrottle={16}
+          onScrollBeginDrag={() => setDragging(true)}
+          onScrollEndDrag={() => setDragging(false)}
+          onMomentumScrollEnd={(e) => {
+            setDragging(false);
+            setIndex(Math.round(e.nativeEvent.contentOffset.x / width));
+          }}
         />
 
         {/* Pager: the active dot stretches into a blue pill */}

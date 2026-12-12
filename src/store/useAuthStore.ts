@@ -26,6 +26,9 @@ export type Profile = {
   plan_will_renew?: boolean | null;
   speaking_credits?: number;
   streak_count?: number;
+  /** Quick Band Check result saved by public.save_diagnostic (migration 4). */
+  diagnostic_scores?: { listening: number; reading: number; writing: number; speaking: number; overall: number } | null;
+  diagnostic_completed_at?: string | null;
   last_active_date?: string | null;
   timezone?: string;
   created_at?: string;
@@ -152,9 +155,47 @@ async function loadProfile(user: User): Promise<Profile | null> {
       syncedOnboardingFor.add(user.id);
       if (synced) profile = synced;
     }
+    const saved = await saveDiagnostic(user.id);
+    if (saved && profile) profile = { ...profile, ...saved };
   }
 
   return profile;
+}
+
+/**
+ * Saves the Quick Band Check taken on this phone to the account, so Home starts at the
+ * daily tasks after a logout/login. Uses public.save_diagnostic (all 4 skills); before that
+ * migration is run it falls back to the Listening/Reading rows the app may insert itself.
+ */
+async function saveDiagnostic(userId: string): Promise<Partial<Profile> | null> {
+  const sb = getSupabase();
+  const scores = useDiagnosticStore.getState().scores;
+  if (!sb || !scores) return null;
+  const { error } = await sb.rpc("save_diagnostic", {
+    p_listening: scores.listening,
+    p_reading: scores.reading,
+    p_writing: scores.writing,
+    p_speaking: scores.speaking,
+    p_overall: scores.overall,
+  });
+  if (!error) {
+    return {
+      diagnostic_scores: { listening: scores.listening, reading: scores.reading, writing: scores.writing, speaking: scores.speaking, overall: scores.overall },
+      diagnostic_completed_at: new Date().toISOString(),
+    };
+  }
+  console.warn("[auth] save_diagnostic failed, saving Listening/Reading only", error.message);
+  const { error: insertError } = await sb.from("user_attempts").insert(
+    (["listening", "reading"] as const).map((module) => ({
+      user_id: userId,
+      module,
+      overall_band: scores[module],
+      mode: "diagnostic",
+      is_valid_attempt: scores[module] > 0,
+    })),
+  );
+  if (insertError) console.warn("[auth] could not save the Quick Band Check", insertError.message);
+  return null;
 }
 
 function friendlyError(error: unknown): Error {
