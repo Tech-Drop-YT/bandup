@@ -16,7 +16,8 @@ type Props = {
  */
 export function Button({ label, onPress, variant = "primary", testID, disabled = false }: Props) {
   const isPrimary = variant === "primary";
-  const lip = isPrimary ? 3 : 2;
+  // Figma disabled primary: #D6E1F5 fill with a 2px lip of the same colour.
+  const lip = isPrimary && !disabled ? 3 : 2;
   return (
     <Pressable
       onPress={onPress}
@@ -31,7 +32,7 @@ export function Button({ label, onPress, variant = "primary", testID, disabled =
         <View
           style={{
             borderRadius: radius.pill,
-            backgroundColor: disabled ? (isPrimary ? "#9DB6F7" : colors.border) : isPrimary ? colors.primaryShadow : colors.track,
+            backgroundColor: disabled ? (isPrimary ? colors.track : colors.border) : isPrimary ? colors.primaryShadow : colors.track,
             paddingBottom: pressed ? 0 : lip,
             marginTop: pressed ? lip : 0,
           }}
@@ -41,12 +42,12 @@ export function Button({ label, onPress, variant = "primary", testID, disabled =
             style={{
               // Figma Button: primary 54px tall, secondary 58px with a 2px border.
               height: isPrimary ? 54 : 58,
-              backgroundColor: disabled ? (isPrimary ? "#B5C9FF" : colors.chip) : isPrimary ? colors.primary : colors.surface,
+              backgroundColor: disabled ? (isPrimary ? colors.track : colors.chip) : isPrimary ? colors.primary : colors.surface,
               borderWidth: isPrimary ? 0 : 2,
               borderColor: colors.track,
             }}
           >
-            <Text style={[typography.button, { color: isPrimary ? colors.white : colors.buttonInk }]}>{label}</Text>
+            <Text style={[typography.button, { color: disabled && isPrimary ? colors.textSecondary : isPrimary ? colors.white : colors.buttonInk }]}>{label}</Text>
           </View>
         </View>
       )}

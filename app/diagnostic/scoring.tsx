@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Animated, Easing, ScrollView, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Path } from "react-native-svg";
 import { Button } from "@/components/Button";
-import { KiloBadge } from "@/components/diagnostic/KiloBadge";
+import { ScoringHero, ScoringHeading } from "@/components/diagnostic/ScoringHero";
 import { useDiagnosticStore } from "@/store/useDiagnosticStore";
 import { useOnboardingStore } from "@/store/useOnboardingStore";
 import type { SkillScores } from "@/lib/scoring";
-import { colors, fonts, spacing, typography } from "@/theme/tokens";
+import { colors, fonts } from "@/theme/tokens";
 
 type RowState = "waiting" | "checking" | "done";
 type Skill = "listening" | "reading" | "writing" | "speaking";
@@ -59,77 +59,113 @@ export default function ScoringRoute() {
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
       <StatusBar style="dark" />
-      <ScrollView contentContainerStyle={[styles.body, { paddingBottom: 120 + insets.bottom }]} showsVerticalScrollIndicator={false}>
-        <KiloBadge />
-        <View style={styles.targetPill}>
-          <Text style={styles.targetText}>Target: Band {targetBand.toFixed(1)}</Text>
-        </View>
-        <View style={{ gap: 8 }}>
-          <Text style={[typography.h1, styles.center]} accessibilityRole="header">
-            Scoring your band...
-          </Text>
-          <Text style={[typography.bodySmall, styles.center, { color: colors.textMuted }]}>
-            Our AI examiner is checking all 4 skills. This takes about 20 seconds and uses no credits.
-          </Text>
-        </View>
-        <View style={{ gap: 10 }} accessibilityLiveRegion="polite">
-          {ROWS.map((r) => {
-            const state = stateOf(r.skill);
-            const score = scores?.[r.skill] ?? 0;
-            return (
-              <View key={r.skill} style={[styles.row, state === "waiting" && { opacity: 0.55 }]}>
-                <StatusIcon state={state} />
-                <View style={{ flex: 1 }}>
-                  <Text style={styles.rowLabel}>{r.label}</Text>
-                  {state === "checking" ? <Text style={styles.rowSub}>{r.checking}</Text> : null}
+      <ScrollView contentContainerStyle={[styles.body, { paddingBottom: 110 + insets.bottom }]} showsVerticalScrollIndicator={false}>
+        <ScoringHero />
+        <View style={{ gap: 25 }}>
+          <ScoringHeading
+            target={targetBand}
+            title="Scoring your band…"
+            subtitle="Our AI examiner is checking all 4 skills. This takes about 20 seconds and uses no credits."
+          />
+          <View style={styles.rows} accessibilityLiveRegion="polite">
+            {ROWS.map((r) => {
+              const state = stateOf(r.skill);
+              const score = scores?.[r.skill] ?? 0;
+              return (
+                <View key={r.skill} style={[styles.row, state === "waiting" && { opacity: 0.44 }]}>
+                  <View style={styles.rowLeft}>
+                    <StatusIcon state={state} />
+                    <View style={{ flex: 1, gap: 2 }}>
+                      <Text style={styles.rowLabel}>{r.label}</Text>
+                      {state === "checking" ? <Text style={styles.rowSub}>{r.checking}</Text> : null}
+                    </View>
+                  </View>
+                  {state === "done" ? (
+                    <Text style={styles.score}>
+                      {score.toFixed(1)}
+                      <Text style={styles.scoreMax}>/9.0</Text>
+                    </Text>
+                  ) : state === "waiting" ? (
+                    <View style={styles.waitingPill}>
+                      <Text style={styles.waiting}>Waiting</Text>
+                    </View>
+                  ) : null}
                 </View>
-                {state === "done" ? (
-                  <Text style={styles.score}>
-                    {score.toFixed(1)}
-                    <Text style={styles.scoreMax}>/9.0</Text>
-                  </Text>
-                ) : state === "waiting" ? (
-                  <Text style={styles.waiting}>Waiting</Text>
-                ) : null}
-              </View>
-            );
-          })}
+              );
+            })}
+          </View>
         </View>
       </ScrollView>
-      <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.lg }]}>
+      <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) }]}>
         <Button label={`Build my Band ${targetBand.toFixed(1)} plan`} onPress={() => {}} disabled />
       </View>
     </View>
   );
 }
 
+/** Figma "Status / Checkbox & Progress" (26x26): done, checking (spinning arc), waiting. */
 function StatusIcon({ state }: { state: RowState }) {
-  if (state === "checking") return <ActivityIndicator size="small" color={colors.primary} style={{ width: 24, height: 24 }} />;
+  const spin = useRef(new Animated.Value(0)).current;
+  useEffect(() => {
+    if (state !== "checking") return;
+    const loop = Animated.loop(Animated.timing(spin, { toValue: 1, duration: 900, easing: Easing.linear, useNativeDriver: true }));
+    loop.start();
+    return () => loop.stop();
+  }, [spin, state]);
+
+  if (state === "checking")
+    return (
+      <View style={styles.icon}>
+        <Svg width={26} height={26} viewBox="0 0 26 26" style={StyleSheet.absoluteFill}>
+          <Circle cx={13} cy={13} r={10} stroke={colors.track} strokeWidth={2.4} fill="none" />
+        </Svg>
+        <Animated.View style={[StyleSheet.absoluteFill, { transform: [{ rotate: spin.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] }) }] }]}>
+          <Svg width={26} height={26} viewBox="0 0 26 26">
+            <Path d="M3 13A10 10 0 0 1 13 3" stroke={colors.primary} strokeWidth={2.4} fill="none" strokeLinecap="round" />
+          </Svg>
+        </Animated.View>
+      </View>
+    );
   if (state === "waiting")
     return (
-      <Svg width={24} height={24} viewBox="0 0 24 24">
-        <Circle cx={12} cy={12} r={10} stroke={colors.track} strokeWidth={2} fill="none" />
+      <Svg width={26} height={26} viewBox="0 0 26 26">
+        <Circle cx={13} cy={13} r={10} stroke={colors.track} strokeWidth={2.2} fill="none" />
       </Svg>
     );
   return (
-    <Svg width={24} height={24} viewBox="0 0 24 24">
-      <Circle cx={12} cy={12} r={12} fill={colors.success} />
-      <Path d="M7 12.5l3.2 3.2L17 9" stroke="#FFFFFF" strokeWidth={2.2} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+    <Svg width={26} height={26} viewBox="0 0 26 26">
+      <Circle cx={13} cy={13} r={11} fill={colors.success} />
+      <Path d="M8.6 13.2l2.9 2.9 5.9-5.9" stroke="#FFFFFF" strokeWidth={2.2} fill="none" strokeLinecap="round" strokeLinejoin="round" />
     </Svg>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.background },
-  body: { paddingHorizontal: spacing.gutter, paddingTop: spacing.xxl, gap: spacing.lg },
-  center: { textAlign: "center", color: colors.textPrimary },
-  targetPill: { alignSelf: "center", backgroundColor: colors.surface, borderRadius: 999, paddingVertical: 5, paddingHorizontal: 12, borderWidth: 1, borderColor: colors.border, marginTop: -18 },
-  targetText: { fontFamily: fonts.heading, fontSize: 13, color: colors.textPrimary },
-  row: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: colors.surface, borderRadius: 20, paddingVertical: 16, paddingHorizontal: 16, borderWidth: 1, borderColor: colors.border },
-  rowLabel: { fontFamily: fonts.heading, fontSize: 16, color: colors.textPrimary },
-  rowSub: { fontFamily: fonts.body, fontSize: 13, color: colors.textMuted, marginTop: 2 },
-  score: { fontFamily: fonts.heading, fontSize: 16, color: colors.textPrimary },
-  scoreMax: { fontFamily: fonts.body, fontSize: 14, color: colors.textMuted },
-  waiting: { fontFamily: fonts.body, fontSize: 13, color: colors.textSubtle },
-  footer: { position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: spacing.gutter, paddingTop: spacing.md, backgroundColor: colors.background },
+  root: { flex: 1, backgroundColor: colors.sheet },
+  body: { paddingTop: 20, gap: 24 },
+  rows: { gap: 16, paddingHorizontal: 20 },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 12,
+    minHeight: 60,
+    backgroundColor: colors.surface,
+    borderRadius: 99,
+    borderWidth: 2,
+    borderColor: colors.chip,
+    paddingTop: 15,
+    paddingBottom: 15,
+    paddingLeft: 16,
+    paddingRight: 18,
+  },
+  rowLeft: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12 },
+  icon: { width: 26, height: 26 },
+  rowLabel: { fontFamily: fonts.heading, fontSize: 16, lineHeight: 18, color: colors.ink },
+  rowSub: { fontFamily: fonts.body, fontSize: 16, lineHeight: 22, letterSpacing: -0.32, color: colors.textSecondary },
+  score: { fontFamily: fonts.heading, fontSize: 16, lineHeight: 18, color: colors.inkDeep },
+  scoreMax: { color: colors.textSecondary },
+  waitingPill: { paddingVertical: 6, paddingHorizontal: 10, borderRadius: 99 },
+  waiting: { fontFamily: fonts.heading, fontSize: 14, lineHeight: 18, color: colors.chipInk },
+  footer: { position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: 20, backgroundColor: colors.sheet },
 });
