@@ -1,8 +1,8 @@
 import { create } from "zustand";
 import { Platform } from "react-native";
-import * as Linking from "expo-linking";
 import * as WebBrowser from "expo-web-browser";
 import type { Session, Subscription, User } from "@supabase/supabase-js";
+import { completeOAuth, oauthRedirectUri, parseAuthCallbackUrl } from "@/lib/oauthCallback";
 import { getSupabase, requireSupabase } from "@/lib/supabase";
 import { useAppStore } from "@/store/useAppStore";
 import { useDiagnosticStore } from "@/store/useDiagnosticStore";
@@ -216,9 +216,9 @@ export const useAuthStore = create<AuthState>((set, get) => {
     signInWithGoogle: () =>
       run(async () => {
         const sb = requireSupabase();
-        // bandup://auth/callback in builds, exp://…/--/auth/callback in Expo Go.
+        // exp://<ip>:8081/--/auth/callback in Expo Go, bandup://auth/callback in builds.
         // Add both to Supabase → Authentication → URL Configuration → Redirect URLs.
-        const redirectTo = Linking.createURL("auth/callback");
+        const redirectTo = oauthRedirectUri();
 
         if (Platform.OS === "web") {
           const { error } = await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo } });
@@ -234,16 +234,16 @@ export const useAuthStore = create<AuthState>((set, get) => {
         if (!data.url) throw new Error("Google sign-in could not start.");
 
         const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
-        if (result.type !== "success") return { cancelled: true };
+        if (result.type !== "success" || !result.url) {
+          // On some Android devices the browser closes and the deep link opens app/auth/callback
+          // instead; that route finishes sign-in, so this isn't treated as an error.
+          return { cancelled: true };
+        }
 
-        const { queryParams } = Linking.parse(result.url);
-        const errorDescription = queryParams?.error_description;
-        if (typeof errorDescription === "string") throw new Error(errorDescription);
-        const code = queryParams?.code;
-        if (typeof code !== "string") throw new Error("Google sign-in didn't return a code.");
-        const { data: exchanged, error: exchangeError } = await sb.auth.exchangeCodeForSession(code);
-        if (exchangeError) throw exchangeError;
-        await applySession(exchanged.session);
+        // Exchange the code right here so the user never lands on a route.
+        const session = await completeOAuth(parseAuthCallbackUrl(result.url));
+        if (!session) throw new Error("Google sign-in didn't return a code.");
+        await applySession(session);
         return { cancelled: false };
       }),
 

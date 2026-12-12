@@ -1,40 +1,63 @@
 import { useEffect } from "react";
 import { ActivityIndicator, View } from "react-native";
+import * as Linking from "expo-linking";
 import { router, useLocalSearchParams } from "expo-router";
 import { goAfterAuth } from "@/lib/afterAuth";
-import { getSupabase } from "@/lib/supabase";
+import { completeOAuth, parseAuthCallbackUrl, type AuthCallbackParams } from "@/lib/oauthCallback";
 import { useAuthStore } from "@/store/useAuthStore";
 import { colors } from "@/theme/tokens";
 
+/** Waits a moment for a session the in-app browser flow may be applying at the same time. */
+async function waitForSession(ms: number): Promise<boolean> {
+  const end = Date.now() + ms;
+  while (Date.now() < end) {
+    if (useAuthStore.getState().session) return true;
+    await new Promise((r) => setTimeout(r, 150));
+  }
+  return Boolean(useAuthStore.getState().session);
+}
+
 /**
- * Landing route for bandup://auth/callback. Usually the in-app browser hands the
- * URL straight back to signInWithGoogle; this catches the cases where Android
- * opens the app from the deep link instead (and the web redirect).
+ * Landing route for the Google sign-in redirect (bandup://auth/callback in builds,
+ * exp://…/--/auth/callback in Expo Go, and the web redirect). Usually the in-app browser
+ * hands the URL straight back to signInWithGoogle; this catches the cases where Android
+ * opens the app from the deep link instead. Reads ?code= (PKCE) or #access_token= (implicit).
  */
 export default function AuthCallbackRoute() {
-  const { code } = useLocalSearchParams<{ code?: string }>();
+  const params = useLocalSearchParams<{ code?: string; access_token?: string; refresh_token?: string; error_description?: string }>();
+  const url = Linking.useURL();
 
   useEffect(() => {
     let active = true;
     (async () => {
-      const sb = getSupabase();
-      if (sb && typeof code === "string") {
-        const { data, error } = await sb.auth.exchangeCodeForSession(code);
-        if (error) console.warn("[auth] code exchange failed", error.message);
-        else await useAuthStore.getState().syncSession(data.session);
+      // Query params come from the router; hash tokens only exist on the raw URL.
+      const fromUrl: AuthCallbackParams = url ? parseAuthCallbackUrl(url) : {};
+      const merged: AuthCallbackParams = {
+        code: typeof params.code === "string" ? params.code : fromUrl.code,
+        access_token: typeof params.access_token === "string" ? params.access_token : fromUrl.access_token,
+        refresh_token: typeof params.refresh_token === "string" ? params.refresh_token : fromUrl.refresh_token,
+        error_description: typeof params.error_description === "string" ? params.error_description : fromUrl.error_description,
+      };
+      try {
+        const session = await completeOAuth(merged);
+        if (session) await useAuthStore.getState().syncSession(session);
+      } catch (err) {
+        console.warn("[auth] callback sign-in failed", (err as Error).message);
       }
+      const signedIn = await waitForSession(3000);
       if (!active) return;
-      if (useAuthStore.getState().session) await goAfterAuth();
+      // Home sits behind ProGate, which sends anyone without a trial or Pro plan to the paywall.
+      if (signedIn) await goAfterAuth();
       else router.replace("/(auth)/login");
     })();
     return () => {
       active = false;
     };
-  }, [code]);
+  }, [params.code, params.access_token, params.refresh_token, params.error_description, url]);
 
   return (
     <View style={{ flex: 1, alignItems: "center", justifyContent: "center", backgroundColor: colors.background }}>
-      <ActivityIndicator color={colors.primary} />
+      <ActivityIndicator size="large" color={colors.primary} />
     </View>
   );
 }
