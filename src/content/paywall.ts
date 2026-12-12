@@ -1,7 +1,8 @@
 /**
  * BandUp Pro paywall copy and plans (Figma "Subscription · BandUp Pro" 1:2155).
- * Prices are display-only placeholders from Figma. GUESS: real prices should come
- * from Google Play Billing (or RevenueCat) once the billing spec arrives.
+ * Prices are the Figma copy. Purchases go through RevenueCat (src/lib/revenuecat.ts):
+ * "trial" buys the $rc_three_month package (3-day free trial, then PKR 3,500 / 3 months),
+ * "monthly" buys $rc_monthly (PKR 1,800 / month).
  */
 export type PlanId = "trial" | "monthly";
 

@@ -10,7 +10,7 @@ import { useOnboardingStore } from "@/store/useOnboardingStore";
 
 WebBrowser.maybeCompleteAuthSession();
 
-/** A row of public.users. See supabase/migrations for the draft schema. */
+/** A row of public.users. See supabase/migrations/20261212000000_public_users.sql. */
 export type Profile = {
   id: string;
   email: string | null;
@@ -20,6 +20,14 @@ export type Profile = {
   target_band: number | null;
   exam_date: string | null;
   daily_minutes: number | null;
+  /** Written only by the backend (RevenueCat webhook). Nothing is free: no live plan means "expired". */
+  plan_status?: "trial" | "pro" | "expired";
+  plan_expires_at?: string | null;
+  plan_will_renew?: boolean | null;
+  speaking_credits?: number;
+  streak_count?: number;
+  last_active_date?: string | null;
+  timezone?: string;
   created_at?: string;
   updated_at?: string;
 };

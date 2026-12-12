@@ -3,11 +3,21 @@ import { router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button } from "@/components/Button";
 import { KiloHead } from "@/components/mascot/KiloHead";
+import { ProGate } from "@/components/ProGate";
 import { useAuthStore } from "@/store/useAuthStore";
 import { colors, fonts, typography } from "@/theme/tokens";
 
-/** Placeholder signed-in home (Figma Home 1:2280 comes in a later step). Lets you test sign-out. */
+/** Home is a main tab: it needs a live 3-day trial or BandUp Pro. */
 export default function HomeRoute() {
+  return (
+    <ProGate>
+      <HomePlaceholder />
+    </ProGate>
+  );
+}
+
+/** Placeholder signed-in home (Figma Home 1:2280 comes in a later step). Lets you test sign-out. */
+function HomePlaceholder() {
   const insets = useSafeAreaInsets();
   const user = useAuthStore((s) => s.user);
   const profile = useAuthStore((s) => s.profile);
