@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import Svg, { Path, Rect } from "react-native-svg";
 import { LISTENING } from "@/content/diagnostic";
 import { useDiagnosticStore } from "@/store/useDiagnosticStore";
+import { CoverImage } from "@/components/CoverImage";
 import { colors, fonts, radius } from "@/theme/tokens";
 import { QuestionBlock } from "./QuestionBlock";
 
@@ -74,7 +75,7 @@ export function ListeningStage() {
   return (
     <>
       <View style={styles.media}>
-        <Image source={bg} style={[StyleSheet.absoluteFill, { width: "100%", height: "100%" }]} resizeMode="cover" />
+        <CoverImage source={bg} />
         <LinearGradient colors={["rgba(5,12,38,0)", "rgba(5,12,38,0.55)"]} style={StyleSheet.absoluteFill} />
         <View style={styles.mediaTop}>
           <View style={styles.oncePill}>

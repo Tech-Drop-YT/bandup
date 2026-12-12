@@ -1,9 +1,10 @@
-import { Image, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import { AwardIcon, BookIcon, BriefcaseIcon, CapIcon, GlobeIcon, PlaneSmallIcon, SparkIcon } from "@/components/icons";
 import { OnboardingLayout } from "@/components/onboarding/OnboardingLayout";
 import { FeatureChip, Pill, Radio, Selectable, type ChipTone } from "@/components/onboarding/Selectable";
 import { useOnboardingStore, type TargetBand } from "@/store/useOnboardingStore";
+import { CoverImage } from "@/components/CoverImage";
 import { colors, fonts } from "@/theme/tokens";
 
 type Feature = { label: string; Icon: typeof BookIcon };
@@ -91,7 +92,7 @@ export default function TargetBandStep() {
               idleBorderColor={colors.surface}
             >
               <View style={styles.photo}>
-                <Image source={b.photo} style={[StyleSheet.absoluteFill, { width: "100%", height: "100%" }]} resizeMode="cover" />
+                <CoverImage source={b.photo} />
               </View>
               <View style={styles.content}>
                 <View style={styles.topRow}>
@@ -127,7 +128,7 @@ const TAG_ICON: Record<ChipTone, string> = {
 
 const styles = StyleSheet.create({
   card: { flexDirection: "row", gap: 12, overflow: "hidden", minHeight: 96, paddingRight: 12 },
-  photo: { width: 89, alignSelf: "stretch", backgroundColor: colors.chip, overflow: "hidden", borderWidth: 1, borderColor: colors.track },
+  photo: { width: 89, minHeight: 96, alignSelf: "stretch", backgroundColor: colors.chip, overflow: "hidden", borderWidth: 1, borderColor: colors.track },
   content: { flex: 1, paddingTop: 14, paddingBottom: 16, gap: 16 },
   topRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
   titleRow: { flexDirection: "row", alignItems: "center", gap: 9, flexShrink: 1, flexWrap: "wrap" },

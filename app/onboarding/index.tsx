@@ -1,9 +1,10 @@
-import { Image, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import { BriefcaseIcon, CapIcon, StarsIcon } from "@/components/icons";
 import { OnboardingLayout } from "@/components/onboarding/OnboardingLayout";
 import { Radio, Selectable } from "@/components/onboarding/Selectable";
 import { useOnboardingStore, type IeltsModule } from "@/store/useOnboardingStore";
+import { CoverImage } from "@/components/CoverImage";
 import { colors, fonts } from "@/theme/tokens";
 
 type ModuleOption = {
@@ -59,7 +60,7 @@ export default function ModuleStep() {
               idleBorderColor={colors.surface}
             >
               <View style={styles.photo}>
-                <Image source={o.photo} style={[StyleSheet.absoluteFill, { width: "100%", height: "100%" }]} resizeMode="cover" />
+                <CoverImage source={o.photo} />
               </View>
               <View style={styles.content}>
                 <View style={styles.topRow}>
@@ -94,7 +95,7 @@ export default function ModuleStep() {
 /** Figma frame 1:1303. */
 const styles = StyleSheet.create({
   card: { flexDirection: "row", gap: 12, overflow: "hidden", minHeight: 156, paddingRight: 12 },
-  photo: { width: 121, alignSelf: "stretch", backgroundColor: colors.chip, overflow: "hidden" },
+  photo: { width: 121, minHeight: 156, alignSelf: "stretch", backgroundColor: colors.chip, overflow: "hidden" },
   content: { flex: 1, paddingTop: 14, paddingBottom: 16, gap: 14 },
   topRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   badge: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: colors.chip, borderRadius: 999, paddingVertical: 2, paddingLeft: 2, paddingRight: 10 },
