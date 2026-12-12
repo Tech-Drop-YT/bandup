@@ -50,15 +50,31 @@ export default function DiagnosticRoute() {
   if (key === "listening") {
     activeProgress = (questionIndex + 1) / LISTENING.questions.length;
     body = <ListeningStage />;
-    footer = <Button label="Next question" onPress={nextQuestion} disabled={listeningAnswers[questionIndex] == null} testID="diag-next" />;
+    const last = questionIndex === LISTENING.questions.length - 1;
+    footer = (
+      <Button
+        label={last ? "Continue to Reading Mini Test" : "Next question"}
+        onPress={nextQuestion}
+        disabled={listeningAnswers[questionIndex] == null}
+        testID="diag-next"
+      />
+    );
   } else if (key === "reading") {
     activeProgress = (questionIndex + 1) / READING.questions.length;
     body = <ReadingStage />;
-    footer = <Button label="Next question" onPress={nextQuestion} disabled={readingAnswers[questionIndex] == null} testID="diag-next" />;
+    const last = questionIndex === READING.questions.length - 1;
+    footer = (
+      <Button
+        label={last ? "Continue to Writing Mini Test" : "Next question"}
+        onPress={nextQuestion}
+        disabled={readingAnswers[questionIndex] == null}
+        testID="diag-next"
+      />
+    );
   } else if (key === "writing") {
     activeProgress = Math.max(0.12, Math.min(1, countWords(writingText) / WRITING.targetWords));
     body = <WritingStage onFocusInput={() => setTimeout(() => scroll.current?.scrollTo({ y: 60, animated: true }), 250)} />;
-    footer = <Button label="Continue to Speaking" onPress={completeStage} testID="diag-next" />;
+    footer = <Button label="Continue to Speaking Mini Test" onPress={completeStage} testID="diag-next" />;
   } else if (key === "speaking") {
     activeProgress = Math.max(0.12, speaking.elapsed / SPEAKING.maxSeconds);
     body = <SpeakingStage controls={speaking} />;
@@ -78,7 +94,7 @@ export default function DiagnosticRoute() {
     if (speaking.recording) return;
     if (!previousQuestion()) {
       if (router.canGoBack()) router.back();
-      else router.replace("/onboarding/notifications");
+      else router.replace("/onboarding/daily-goal");
     }
   };
 

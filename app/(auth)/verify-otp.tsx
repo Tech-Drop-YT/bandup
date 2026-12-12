@@ -7,6 +7,7 @@ import { FormMessage, MIN_PASSWORD } from "@/components/auth/AuthBits";
 import { Button } from "@/components/Button";
 import { LockIcon } from "@/components/icons";
 import { useAuthStore } from "@/store/useAuthStore";
+import { goAfterAuth } from "@/lib/afterAuth";
 import { colors, fonts, radius } from "@/theme/tokens";
 
 const CODE_LENGTH = 6;
@@ -47,7 +48,7 @@ export default function VerifyOtpRoute() {
     try {
       await verifyEmailCode(email, value, mode);
       if (mode === "recovery") setStage("new-password");
-      else router.replace("/home");
+      else void goAfterAuth();
     } catch (e) {
       setError((e as Error).message);
       setCode("");
@@ -71,7 +72,7 @@ export default function VerifyOtpRoute() {
     setError(null);
     try {
       await updatePassword(password);
-      router.replace("/home");
+      void goAfterAuth();
     } catch (e) {
       setError((e as Error).message);
     }

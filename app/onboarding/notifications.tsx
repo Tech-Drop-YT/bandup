@@ -1,12 +1,12 @@
 import { useState } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
+import { SvgXml } from "react-native-svg";
 import { Button } from "@/components/Button";
-import { BellIcon } from "@/components/icons";
-import { KiloHead } from "@/components/mascot/KiloHead";
 import { OnboardingLayout } from "@/components/onboarding/OnboardingLayout";
+import { BELL_SVG, KILO_BUST_SVG } from "@/components/onboarding/notificationArt";
 import { useOnboardingStore } from "@/store/useOnboardingStore";
-import { colors, fonts, shadows, typography } from "@/theme/tokens";
+import { colors, fonts } from "@/theme/tokens";
 
 /**
  * Asks for notification permission. Never throws: Expo Go and older Android
@@ -31,6 +31,10 @@ async function requestNotificationPermission(): Promise<boolean> {
   }
 }
 
+/**
+ * Figma 1:2230 "Notifications · Reminders". Shown right after sign up / log in
+ * (see src/lib/afterAuth.ts), and skipped when notifications are already allowed.
+ */
 export default function NotificationsStep() {
   const targetBand = useOnboardingStore((s) => s.targetBand);
   const setNotificationsEnabled = useOnboardingStore((s) => s.setNotificationsEnabled);
@@ -42,18 +46,21 @@ export default function NotificationsStep() {
     const granted = await requestNotificationPermission();
     setNotificationsEnabled(granted);
     setBusy(false);
-    router.replace("/diagnostic");
+    router.replace("/home");
   };
 
   const skip = () => {
     setNotificationsEnabled(false);
-    router.replace("/diagnostic");
+    router.replace("/home");
   };
 
   return (
     <OnboardingLayout
-      step={5}
+      step={1}
+      percentOverride={10}
+      onBack={skip}
       scroll={false}
+      gutter={20}
       footer={
         <>
           <Button label="Allow notifications" onPress={allow} testID="notifications-allow" />
@@ -61,28 +68,28 @@ export default function NotificationsStep() {
         </>
       }
     >
-      <View style={styles.center}>
+      <View style={styles.content}>
         <View style={styles.preview}>
-          <KiloHead width={132} />
-          <View style={[styles.card, shadows.card]} accessible accessibilityLabel={`Example reminder: You're 1 step from Band ${targetBand.toFixed(1)}!`}>
+          <SvgXml xml={KILO_BUST_SVG} width={112} height={124} />
+          <View style={styles.card} accessible accessibilityLabel={`Example reminder: You're 1 step from Band ${targetBand.toFixed(1)}!`}>
             <View style={styles.bell}>
-              <BellIcon size={24} color="#FFFFFF" />
+              <SvgXml xml={BELL_SVG} width={32} height={32} />
             </View>
-            <View style={{ flex: 1, gap: 4 }}>
+            <View style={styles.cardText}>
               <View style={styles.cardTop}>
                 <Text style={styles.cardTitle} numberOfLines={1}>
                   You&apos;re 1 step from Band {targetBand.toFixed(1)}!
                 </Text>
                 <Text style={styles.now}>now</Text>
               </View>
-              <Text style={styles.cardBody}>Your 5-min IELTS Speaking drill is ready{"—"}keep your 14-day streak alive.</Text>
+              <Text style={styles.cardBody}>Your 5-min IELTS Speaking drill is ready keep your 14-day streak alive.</Text>
             </View>
           </View>
         </View>
 
-        <View style={{ gap: 12 }}>
-          <Text style={[typography.h1, styles.title]}>Reach your target band with reminders</Text>
-          <Text style={[typography.body, styles.subtitle]}>
+        <View style={styles.copy}>
+          <Text style={styles.title}>Reach your target band{"\n"}with reminders</Text>
+          <Text style={styles.subtitle}>
             Allow notifications to stay motivated, protect your daily streak, and get instant AI score alerts.
           </Text>
         </View>
@@ -92,10 +99,10 @@ export default function NotificationsStep() {
 }
 
 const styles = StyleSheet.create({
-  center: { flex: 1, justifyContent: "center", gap: 64, paddingBottom: 120 },
+  content: { gap: 81 },
   preview: { alignItems: "center" },
   card: {
-    marginTop: -30,
+    marginTop: -46,
     alignSelf: "stretch",
     flexDirection: "row",
     alignItems: "center",
@@ -104,11 +111,13 @@ const styles = StyleSheet.create({
     borderRadius: 22,
     padding: 16,
   },
-  bell: { width: 52, height: 52, borderRadius: 16, backgroundColor: colors.primary, alignItems: "center", justifyContent: "center" },
+  bell: { width: 52, height: 52, borderRadius: 16, backgroundColor: colors.sheet, alignItems: "center", justifyContent: "center" },
+  cardText: { flex: 1, gap: 4 },
   cardTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
-  cardTitle: { flexShrink: 1, fontFamily: fonts.heading, fontSize: 16, lineHeight: 18, color: colors.textPrimary },
-  now: { fontFamily: fonts.body, fontSize: 12, lineHeight: 16, color: colors.textSubtle },
-  cardBody: { fontFamily: fonts.body, fontSize: 12, lineHeight: 16, color: colors.textMuted },
-  title: { color: colors.textPrimary, textAlign: "center", paddingHorizontal: 12 },
-  subtitle: { color: colors.textMuted, textAlign: "center" },
+  cardTitle: { flexShrink: 1, fontFamily: fonts.heading, fontSize: 16, lineHeight: 18, color: colors.ink },
+  now: { fontFamily: fonts.body, fontSize: 12, lineHeight: 16, letterSpacing: -0.24, color: colors.textSubtle },
+  cardBody: { fontFamily: fonts.body, fontSize: 12, lineHeight: 16, letterSpacing: -0.24, color: colors.textSecondary },
+  copy: { gap: 12 },
+  title: { fontFamily: fonts.heading, fontSize: 28, lineHeight: 34, letterSpacing: -0.28, color: colors.ink, textAlign: "center" },
+  subtitle: { fontFamily: fonts.body, fontSize: 16, lineHeight: 22, letterSpacing: -0.32, color: colors.textSecondary, textAlign: "center" },
 });

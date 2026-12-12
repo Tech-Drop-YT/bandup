@@ -40,8 +40,8 @@ export const DiagnosticShell = forwardRef<ScrollViewInstance, Props>(function Di
         {children}
       </ScrollView>
       {typing ? null : (
-        <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.lg }]}>
-          <LinearGradient pointerEvents="none" colors={["rgba(248,250,252,0)", colors.background]} style={styles.fade} />
+        <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) }]}>
+          <LinearGradient pointerEvents="none" colors={["rgba(245,248,255,0)", "#F5F8FF", "#F5F8FF"]} locations={[0, 0.5, 1]} style={styles.fade} />
           {footer}
         </View>
       )}
@@ -49,9 +49,10 @@ export const DiagnosticShell = forwardRef<ScrollViewInstance, Props>(function Di
   );
 });
 
+/** Figma Band Check frames: #F2F5FA canvas, 24px body gutter and gaps, 43px fade above the CTA. */
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.background },
-  body: { paddingHorizontal: spacing.gutter, gap: spacing.xl },
-  footer: { position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: spacing.gutter, paddingTop: spacing.md, gap: spacing.md },
-  fade: { position: "absolute", left: 0, right: 0, top: -48, height: 60 },
+  root: { flex: 1, backgroundColor: colors.sheet },
+  body: { paddingHorizontal: 24, gap: 24 },
+  footer: { position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: 20, paddingTop: spacing.md, gap: spacing.md },
+  fade: { position: "absolute", left: 0, right: 0, top: -31, height: 43 },
 });

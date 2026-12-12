@@ -11,17 +11,23 @@ type Props = {
   selected: number | null;
   onSelect: (option: number) => void;
   disabled?: boolean;
+  /** Figma numbers the Listening question in Fredoka and the Reading one in Nunito. */
+  numberFont?: "brand" | "heading";
 };
 
 /** Kilo + "Question X of N" pill, the question, and radio option rows. */
-export function QuestionBlock({ index, total, prompt, options, selected, onSelect, disabled = false }: Props) {
+export function QuestionBlock({ index, total, prompt, options, selected, onSelect, disabled = false, numberFont = "brand" }: Props) {
   return (
-    <View style={{ gap: 16 }}>
+    <View style={{ gap: 22 }}>
       <QuestionCounter index={index} total={total} />
-      <Text style={styles.prompt} accessibilityRole="header">
-        {index + 1}. {prompt}
-      </Text>
-      <View style={{ gap: 10, opacity: disabled ? 0.5 : 1 }} accessibilityState={{ disabled }}>
+      <View style={{ gap: 18 }}>
+      <View style={styles.promptRow}>
+        <Text style={numberFont === "brand" ? styles.numberBrand : styles.numberHeading}>{index + 1}.</Text>
+        <Text style={styles.prompt} accessibilityRole="header">
+          {prompt}
+        </Text>
+      </View>
+      <View style={{ gap: 16, opacity: disabled ? 0.4 : 1 }} accessibilityState={{ disabled }}>
         {options.map((option, i) => (
           <Selectable
             key={option}
@@ -32,11 +38,14 @@ export function QuestionBlock({ index, total, prompt, options, selected, onSelec
             }}
             accessibilityLabel={disabled ? `${option}. Locked until the audio plays.` : option}
             style={styles.option}
+            borderWidth={2}
+            idleBorderColor={colors.chip}
           >
             <Text style={styles.optionText}>{option}</Text>
             <Radio selected={selected === i} />
           </Selectable>
         ))}
+      </View>
       </View>
     </View>
   );
@@ -45,7 +54,7 @@ export function QuestionBlock({ index, total, prompt, options, selected, onSelec
 export function QuestionCounter({ index, total }: { index: number; total: number }) {
   return (
     <View style={styles.counterRow}>
-      <KiloHead width={52} />
+      <KiloHead width={63} />
       <View style={styles.counterWrap}>
         <View style={styles.tail} />
         <View style={styles.counter}>
@@ -62,10 +71,10 @@ export function QuestionCounter({ index, total }: { index: number; total: number
 export function KiloPrompt({ prompt }: { prompt: string }) {
   return (
     <View style={styles.counterRow}>
-      <KiloHead width={58} />
+      <KiloHead width={63} />
       <View style={[styles.counterWrap, { flex: 1 }]}>
         <View style={styles.tail} />
-        <View style={[styles.counter, { flexShrink: 1, paddingVertical: 10 }]}>
+        <View style={[styles.counter, { flexShrink: 1, paddingVertical: 10, paddingHorizontal: 12 }]}>
           <Text style={styles.promptCard}>{prompt}</Text>
         </View>
       </View>
@@ -73,14 +82,18 @@ export function KiloPrompt({ prompt }: { prompt: string }) {
   );
 }
 
+/** Figma 1:417 / 1:689 question block. */
 const styles = StyleSheet.create({
-  counterRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  counterRow: { flexDirection: "row", alignItems: "center", gap: 22 },
   counterWrap: { flexDirection: "row", alignItems: "center" },
-  tail: { width: 12, height: 12, backgroundColor: colors.surface, transform: [{ rotate: "45deg" }], marginRight: -7, borderRadius: 2 },
-  counter: { backgroundColor: colors.surface, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 8 },
-  counterText: { fontFamily: fonts.heading, fontSize: 15, color: colors.textPrimary },
-  promptCard: { fontFamily: fonts.heading, fontSize: 16, lineHeight: 20, color: colors.textPrimary },
-  prompt: { fontFamily: fonts.heading, fontSize: 20, lineHeight: 26, color: colors.textPrimary },
-  option: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 16, paddingLeft: 18, paddingRight: 16 },
-  optionText: { flex: 1, fontFamily: fonts.heading, fontSize: 16, lineHeight: 20, color: colors.textPrimary },
+  tail: { width: 15, height: 15, backgroundColor: colors.surface, transform: [{ rotate: "45deg" }], marginRight: -9, borderRadius: 3 },
+  counter: { backgroundColor: colors.surface, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 14 },
+  counterText: { fontFamily: fonts.heading, fontSize: 16, lineHeight: 16, color: colors.ink },
+  promptCard: { fontFamily: fonts.heading, fontSize: 16, lineHeight: 18, color: colors.ink },
+  promptRow: { flexDirection: "row", alignItems: "flex-start", gap: 8 },
+  numberBrand: { fontFamily: fonts.brand, fontSize: 18, lineHeight: 24, color: colors.ink },
+  numberHeading: { fontFamily: fonts.heading, fontSize: 17, lineHeight: 24, letterSpacing: -0.17, color: colors.ink },
+  prompt: { flex: 1, fontFamily: fonts.heading, fontSize: 18, lineHeight: 24, letterSpacing: -0.09, color: colors.ink },
+  option: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", height: 56, paddingLeft: 18, paddingRight: 16, gap: 12 },
+  optionText: { flex: 1, fontFamily: fonts.heading, fontSize: 16, lineHeight: 18, color: colors.inkDeep },
 });

@@ -37,7 +37,7 @@ export default function DailyGoalStep() {
   const atMax = dailyMinutes >= MAX_DAILY_MINUTES;
 
   return (
-    <OnboardingLayout step={4} question="What's your daily IELTS study goal?" onContinue={() => router.push("/onboarding/notifications")}>
+    <OnboardingLayout step={4} question="What's your daily IELTS study goal?" onContinue={() => router.push("/diagnostic")}>
       <View style={styles.stepperCard}>
         <View style={styles.stepperRow}>
           <Tap

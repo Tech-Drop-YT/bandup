@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { ActivityIndicator, View } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
+import { goAfterAuth } from "@/lib/afterAuth";
 import { getSupabase } from "@/lib/supabase";
 import { useAuthStore } from "@/store/useAuthStore";
 import { colors } from "@/theme/tokens";
@@ -23,7 +24,8 @@ export default function AuthCallbackRoute() {
         else await useAuthStore.getState().syncSession(data.session);
       }
       if (!active) return;
-      router.replace(useAuthStore.getState().session ? "/home" : "/(auth)/login");
+      if (useAuthStore.getState().session) await goAfterAuth();
+      else router.replace("/(auth)/login");
     })();
     return () => {
       active = false;

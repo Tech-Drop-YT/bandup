@@ -5,7 +5,8 @@ import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, 
 import Svg, { Path, Rect } from "react-native-svg";
 import { SPEAKING } from "@/content/diagnostic";
 import { useDiagnosticStore } from "@/store/useDiagnosticStore";
-import { colors, fonts, radius } from "@/theme/tokens";
+import { colors, fonts } from "@/theme/tokens";
+import { MicIcon, TimerIcon } from "./bandCheckIcons";
 import { KiloPrompt } from "./QuestionBlock";
 
 function fmt(sec: number) {
@@ -110,16 +111,18 @@ export function SpeakingStage({ controls }: { controls: ReturnType<typeof useSpe
         <View style={styles.cueTop}>
           <Text style={styles.cueTitle}>You can talk about:</Text>
           <View style={styles.limitPill}>
-            <ClockIcon />
+            <TimerIcon />
             <Text style={styles.limitText}>Up to 1:00</Text>
           </View>
         </View>
-        {SPEAKING.cues.map((c) => (
-          <View key={c} style={styles.bulletRow}>
-            <View style={styles.bullet} />
-            <Text style={styles.bulletText}>{c}</Text>
-          </View>
-        ))}
+        <View style={{ gap: 16 }}>
+          {SPEAKING.cues.map((c) => (
+            <View key={c} style={styles.bulletRow}>
+              <View style={styles.bullet} />
+              <Text style={styles.bulletText}>{c}</Text>
+            </View>
+          ))}
+        </View>
       </View>
 
       <View style={styles.micArea}>
@@ -154,14 +157,6 @@ export function SpeakingStage({ controls }: { controls: ReturnType<typeof useSpe
   );
 }
 
-function MicIcon() {
-  return (
-    <Svg width={30} height={30} viewBox="0 0 24 24" fill="none">
-      <Rect x="9" y="3" width="6" height="11" rx="3" stroke="#FFFFFF" strokeWidth={2} />
-      <Path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" stroke="#FFFFFF" strokeWidth={2} strokeLinecap="round" />
-    </Svg>
-  );
-}
 
 function StopIcon() {
   return (
@@ -171,32 +166,37 @@ function StopIcon() {
   );
 }
 
-function ClockIcon() {
-  return (
-    <Svg width={13} height={13} viewBox="0 0 24 24" fill="none">
-      <Path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z" stroke={colors.textPrimary} strokeWidth={2.2} />
-      <Path d="M12 7v5l3 2" stroke={colors.textPrimary} strokeWidth={2.2} strokeLinecap="round" />
-    </Svg>
-  );
-}
 
 const MIC = 92;
 
+/** Figma 1:1079. */
 const styles = StyleSheet.create({
-  cue: { backgroundColor: colors.surface, borderRadius: radius.card, padding: 18, gap: 12, borderWidth: 1, borderColor: colors.border },
+  cue: { backgroundColor: colors.surface, borderRadius: 20, padding: 16, gap: 16, borderWidth: 1, borderColor: colors.track },
   cueTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  cueTitle: { fontFamily: fonts.heading, fontSize: 16, color: colors.textPrimary },
-  limitPill: { flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: colors.chip, borderRadius: 999, paddingVertical: 4, paddingHorizontal: 10 },
-  limitText: { fontFamily: fonts.heading, fontSize: 12, color: colors.textPrimary },
+  cueTitle: { fontFamily: fonts.heading, fontSize: 16, lineHeight: 18, color: colors.ink },
+  limitPill: { flexDirection: "row", alignItems: "center", gap: 5, height: 30, backgroundColor: colors.chip, borderRadius: 999, paddingLeft: 8, paddingRight: 12 },
+  limitText: { fontFamily: fonts.heading, fontSize: 14, lineHeight: 18, color: "#242424" },
   bulletRow: { flexDirection: "row", alignItems: "center", gap: 10 },
-  bullet: { width: 7, height: 7, borderRadius: 4, backgroundColor: colors.primary },
-  bulletText: { fontFamily: fonts.body, fontSize: 15, color: colors.textBody },
-  micArea: { alignItems: "center", gap: 8, paddingTop: 12 },
-  micWrap: { width: MIC + 56, height: MIC + 56, alignItems: "center", justifyContent: "center" },
-  ring: { position: "absolute", width: MIC + 56, height: MIC + 56, borderRadius: (MIC + 56) / 2, backgroundColor: colors.primary },
-  halo: { position: "absolute", width: MIC + 36, height: MIC + 36, borderRadius: (MIC + 36) / 2, backgroundColor: colors.primaryTint },
-  mic: { width: MIC, height: MIC, borderRadius: MIC / 2, backgroundColor: colors.textPrimary, alignItems: "center", justifyContent: "center" },
-  micLabel: { fontFamily: fonts.heading, fontSize: 18, color: colors.textPrimary },
-  timer: { fontFamily: fonts.body, fontSize: 14, color: colors.textMuted },
-  error: { fontFamily: fonts.body, fontSize: 13, color: colors.live, textAlign: "center" },
+  bullet: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primary },
+  bulletText: { fontFamily: fonts.heading, fontSize: 14, lineHeight: 18, color: colors.textBody },
+  micArea: { alignItems: "center", paddingTop: 28 },
+  micWrap: { width: MIC + 40, height: MIC + 40, alignItems: "center", justifyContent: "center", marginBottom: 12 },
+  ring: { position: "absolute", width: MIC + 40, height: MIC + 40, borderRadius: (MIC + 40) / 2, backgroundColor: colors.primary },
+  halo: { position: "absolute", width: MIC + 40, height: MIC + 40, borderRadius: (MIC + 40) / 2, backgroundColor: colors.primaryTint },
+  mic: {
+    width: MIC,
+    height: MIC,
+    borderRadius: MIC / 2,
+    backgroundColor: colors.inkDeep,
+    alignItems: "center",
+    justifyContent: "center",
+    shadowColor: colors.primary,
+    shadowOpacity: 0.35,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 10 },
+    elevation: 10,
+  },
+  micLabel: { fontFamily: fonts.heading, fontSize: 20, lineHeight: 26, letterSpacing: -0.1, color: colors.ink },
+  timer: { fontFamily: fonts.body, fontSize: 16, lineHeight: 22, letterSpacing: -0.32, color: colors.textSubtle, marginTop: 12 },
+  error: { fontFamily: fonts.body, fontSize: 13, color: colors.live, textAlign: "center", marginTop: 8 },
 });

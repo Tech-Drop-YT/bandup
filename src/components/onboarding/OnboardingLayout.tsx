@@ -9,11 +9,15 @@ import { ChevronLeft } from "@/components/icons";
 import { KiloHead } from "@/components/mascot/KiloHead";
 import { colors, fonts, spacing } from "@/theme/tokens";
 
-export const ONBOARDING_STEPS = 5;
+export const ONBOARDING_STEPS = 4;
 
 type Props = {
-  /** 1-based step; drives the progress bar (step 1 = 20% ... step 5 = 100%). */
+  /** 1-based step; drives the progress bar (step 1 = 25% ... step 4 = 100%). */
   step: number;
+  /** Fixed progress (0-100) instead of the step-based one. */
+  percentOverride?: number;
+  /** Replaces the default back behaviour. */
+  onBack?: () => void;
   /** Question shown in Kilo's speech bubble. Omit to hide the mascot row. */
   question?: string;
   children: React.ReactNode;
@@ -28,14 +32,15 @@ type Props = {
 };
 
 /** Shared shell for every onboarding step: progress header, Kilo question, sticky CTA. */
-export function OnboardingLayout({ step, question, children, footer, ctaLabel = "Continue", onContinue, scroll = true, gutter = 24 }: Props) {
+export function OnboardingLayout({ step, percentOverride, onBack, question, children, footer, ctaLabel = "Continue", onContinue, scroll = true, gutter = 24 }: Props) {
   const insets = useSafeAreaInsets();
-  const percent = Math.round((step / ONBOARDING_STEPS) * 100);
+  const fraction = percentOverride != null ? percentOverride / 100 : step / ONBOARDING_STEPS;
+  const percent = Math.round(fraction * 100);
 
-  const progress = useRef(new Animated.Value(Math.max(0, step - 1) / ONBOARDING_STEPS)).current;
+  const progress = useRef(new Animated.Value(percentOverride != null ? fraction : Math.max(0, step - 1) / ONBOARDING_STEPS)).current;
   useEffect(() => {
-    Animated.timing(progress, { toValue: step / ONBOARDING_STEPS, duration: 450, useNativeDriver: false }).start();
-  }, [progress, step]);
+    Animated.timing(progress, { toValue: fraction, duration: 450, useNativeDriver: false }).start();
+  }, [progress, fraction]);
 
   const body = (
     <>
@@ -56,7 +61,7 @@ export function OnboardingLayout({ step, question, children, footer, ctaLabel = 
       {/* Progress header */}
       <View style={styles.header}>
         <Pressable
-          onPress={() => (router.canGoBack() ? router.back() : router.replace("/welcome"))}
+          onPress={onBack ?? (() => (router.canGoBack() ? router.back() : router.replace("/welcome")))}
           accessibilityRole="button"
           accessibilityLabel="Go back"
           hitSlop={8}

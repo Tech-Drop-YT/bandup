@@ -2,11 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
-import Svg, { Path, Rect } from "react-native-svg";
 import { LISTENING } from "@/content/diagnostic";
 import { useDiagnosticStore } from "@/store/useDiagnosticStore";
 import { CoverImage } from "@/components/CoverImage";
-import { colors, fonts, radius } from "@/theme/tokens";
+import { colors, fonts } from "@/theme/tokens";
+import { HeadphonesIcon, LockIcon, OnceInfoIcon, PlayIcon } from "./bandCheckIcons";
 import { QuestionBlock } from "./QuestionBlock";
 
 const bg = require("../../../assets/images/diagnostic-listening-bg.jpg");
@@ -74,37 +74,39 @@ export function ListeningStage() {
 
   return (
     <>
-      <View style={styles.media}>
-        <CoverImage source={bg} />
-        <LinearGradient colors={["rgba(5,12,38,0)", "rgba(5,12,38,0.55)"]} style={StyleSheet.absoluteFill} />
-        <View style={styles.mediaTop}>
-          <View style={styles.oncePill}>
-            <InfoIcon />
-            <Text style={styles.onceText}>Plays only once</Text>
+      <View style={styles.mediaShadow}>
+        <View style={styles.media}>
+          <CoverImage source={bg} />
+          <LinearGradient colors={["rgba(12,13,14,0)", "rgba(12,13,14,1)"]} locations={[0.45, 1]} style={StyleSheet.absoluteFill} />
+          <View style={styles.mediaTop}>
+            <View style={styles.oncePill}>
+              <OnceInfoIcon />
+              <Text style={styles.onceText}>Plays only once</Text>
+            </View>
+            <View style={styles.durationPill}>
+              <HeadphonesIcon />
+              <Text style={styles.durationText}>{LISTENING.durationLabel}</Text>
+            </View>
           </View>
-          <View style={styles.durationPill}>
-            <HeadphonesIcon />
-            <Text style={styles.durationText}>{LISTENING.durationLabel}</Text>
-          </View>
-        </View>
-        <View style={styles.player}>
-          <Pressable
-            onPress={play}
-            disabled={started}
-            accessibilityRole="button"
-            accessibilityLabel={started ? (finished ? "Audio finished" : "Audio playing") : "Play audio. It plays only once."}
-            style={styles.playBtn}
-          >
-            {started ? <Wave active={!finished} /> : <PlayIcon />}
-          </Pressable>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text style={styles.playerTitle}>{LISTENING.title}</Text>
-            <Text style={styles.playerSub}>{finished ? "Audio finished · answer the questions" : started ? "Playing…" : LISTENING.subtitle}</Text>
-            {started ? (
-              <View style={styles.playerTrack}>
-                <View style={[styles.playerFill, { width: `${progress * 100}%` }]} />
-              </View>
-            ) : null}
+          <View style={styles.player}>
+            <Pressable
+              onPress={play}
+              disabled={started}
+              accessibilityRole="button"
+              accessibilityLabel={started ? (finished ? "Audio finished" : "Audio playing") : "Play audio. It plays only once."}
+              style={styles.playBtn}
+            >
+              {started ? <Wave active={!finished} /> : <PlayIcon />}
+            </Pressable>
+            <View style={{ flex: 1, gap: 6 }}>
+              <Text style={styles.playerTitle}>{LISTENING.title}</Text>
+              <Text style={styles.playerSub}>{finished ? "Audio finished · answer the questions" : started ? "Playing…" : LISTENING.subtitle}</Text>
+              {started ? (
+                <View style={styles.playerTrack}>
+                  <View style={[styles.playerFill, { width: `${progress * 100}%` }]} />
+                </View>
+              ) : null}
+            </View>
           </View>
         </View>
       </View>
@@ -131,13 +133,6 @@ export function ListeningStage() {
   );
 }
 
-function PlayIcon() {
-  return (
-    <Svg width={18} height={18} viewBox="0 0 14 14">
-      <Path d="M3.5 1.8v10.4c0 .6.7 1 1.2.6l8-5.2c.5-.3.5-1 0-1.3l-8-5.2c-.5-.3-1.2 0-1.2.7z" fill={colors.textPrimary} />
-    </Svg>
-  );
-}
 
 function Wave({ active }: { active: boolean }) {
   return (
@@ -149,56 +144,44 @@ function Wave({ active }: { active: boolean }) {
   );
 }
 
-function InfoIcon() {
-  return (
-    <Svg width={13} height={13} viewBox="0 0 24 24" fill="none">
-      <Path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z" stroke="#422006" strokeWidth={2.2} />
-      <Path d="M12 11v6M12 7.5v.5" stroke="#422006" strokeWidth={2.4} strokeLinecap="round" />
-    </Svg>
-  );
-}
 
-function HeadphonesIcon() {
-  return (
-    <Svg width={13} height={13} viewBox="0 0 24 24" fill="none">
-      <Path d="M4 15v-3a8 8 0 0 1 16 0v3" stroke="#FFFFFF" strokeWidth={2.2} strokeLinecap="round" />
-      <Rect x="3" y="14" width="5" height="7" rx="2" fill="#FFFFFF" />
-      <Rect x="16" y="14" width="5" height="7" rx="2" fill="#FFFFFF" />
-    </Svg>
-  );
-}
 
-function LockIcon() {
-  return (
-    <Svg width={14} height={14} viewBox="0 0 24 24" fill="none">
-      <Rect x="4" y="10" width="16" height="11" rx="2.5" fill={colors.textPrimary} />
-      <Path d="M8 10V7a4 4 0 1 1 8 0v3" stroke={colors.textPrimary} strokeWidth={2.2} />
-    </Svg>
-  );
-}
 
+/** Figma 1:417 audio card. */
 const styles = StyleSheet.create({
-  media: { aspectRatio: 345 / 217, borderRadius: radius.card, overflow: "hidden", justifyContent: "space-between", padding: 12, backgroundColor: "#3B3029" },
-  mediaTop: { flexDirection: "row", justifyContent: "space-between" },
-  oncePill: { flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: colors.accentYellow, borderRadius: 999, paddingVertical: 4, paddingHorizontal: 10 },
-  onceText: { fontFamily: fonts.heading, fontSize: 12, color: "#422006" },
-  durationPill: { flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: "rgba(5,12,38,0.7)", borderRadius: 999, paddingVertical: 4, paddingHorizontal: 10 },
-  durationText: { fontFamily: fonts.heading, fontSize: 12, color: "#FFFFFF" },
+  mediaShadow: {
+    marginHorizontal: -1.5,
+    borderRadius: 24,
+    backgroundColor: "#0C0D0E",
+    shadowColor: "#1A3A8F",
+    shadowOpacity: 0.12,
+    shadowRadius: 14,
+    shadowOffset: { width: 0, height: 12 },
+    elevation: 8,
+  },
+  media: { aspectRatio: 345 / 217, borderRadius: 24, overflow: "hidden", justifyContent: "space-between", paddingTop: 13, paddingBottom: 13, paddingLeft: 11, paddingRight: 11 },
+  mediaTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
+  oncePill: { flexDirection: "row", alignItems: "center", gap: 6, height: 28, backgroundColor: "#FFCF3F", borderRadius: 14, paddingLeft: 8, paddingRight: 12 },
+  onceText: { fontFamily: fonts.headingMedium, fontSize: 12, letterSpacing: -0.24, color: colors.inkDeep },
+  durationPill: { flexDirection: "row", alignItems: "center", gap: 5, height: 28, backgroundColor: "rgba(255,255,255,0.32)", borderRadius: 14, paddingLeft: 10, paddingRight: 12 },
+  durationText: { fontFamily: fonts.heading, fontSize: 14, lineHeight: 18, color: "#FFFFFF" },
   player: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    backgroundColor: "rgba(255,255,255,0.16)",
-    borderColor: "rgba(255,255,255,0.25)",
-    borderWidth: 1,
-    borderRadius: 18,
-    padding: 10,
+    marginHorizontal: 6,
+    minHeight: 72,
+    backgroundColor: "rgba(255,255,255,0.32)",
+    borderRadius: 20,
+    paddingVertical: 8,
+    paddingLeft: 10,
+    paddingRight: 16,
   },
-  playBtn: { width: 46, height: 46, borderRadius: 23, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center", paddingLeft: 2 },
-  playerTitle: { fontFamily: fonts.heading, fontSize: 16, color: "#FFFFFF" },
-  playerSub: { fontFamily: fonts.body, fontSize: 12, color: "rgba(255,255,255,0.85)" },
-  playerTrack: { height: 4, borderRadius: 2, backgroundColor: "rgba(255,255,255,0.3)", marginTop: 6, overflow: "hidden" },
+  playBtn: { width: 42, height: 42, borderRadius: 26, backgroundColor: "#FFFFFF", alignItems: "center", justifyContent: "center" },
+  playerTitle: { fontFamily: fonts.heading, fontSize: 16, lineHeight: 18, color: "#FFFFFF" },
+  playerSub: { fontFamily: fonts.body, fontSize: 14, lineHeight: 20, letterSpacing: -0.28, color: "rgba(255,255,255,0.85)" },
+  playerTrack: { height: 4, borderRadius: 2, backgroundColor: "rgba(255,255,255,0.3)", overflow: "hidden" },
   playerFill: { height: 4, borderRadius: 2, backgroundColor: "#FFFFFF" },
-  lockRow: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: -6 },
-  lockText: { fontFamily: fonts.body, fontSize: 13, color: colors.textBody },
+  lockRow: { flexDirection: "row", alignItems: "center", gap: 6 },
+  lockText: { flex: 1, fontFamily: fonts.heading, fontSize: 14, lineHeight: 18, letterSpacing: -0.2, color: colors.textBody },
 });

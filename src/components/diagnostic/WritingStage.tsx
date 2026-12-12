@@ -3,7 +3,7 @@ import { ExamTextInput } from "@/components/ExamTextInput";
 import { WRITING } from "@/content/diagnostic";
 import { countWords } from "@/lib/scoring";
 import { useDiagnosticStore } from "@/store/useDiagnosticStore";
-import { colors, fonts, radius } from "@/theme/tokens";
+import { colors, fonts } from "@/theme/tokens";
 import { KiloPrompt } from "./QuestionBlock";
 
 export function WritingStage({ onFocusInput }: { onFocusInput?: () => void }) {
@@ -38,11 +38,12 @@ export function WritingStage({ onFocusInput }: { onFocusInput?: () => void }) {
   );
 }
 
+/** Figma 1:899 answer card. */
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.surface, borderRadius: radius.card, padding: 18, gap: 14, borderWidth: 1, borderColor: colors.border },
-  input: { minHeight: 220 },
-  counterRow: { flexDirection: "row", alignItems: "center", gap: 12 },
-  track: { flex: 1, height: 6, borderRadius: 99, backgroundColor: colors.track, overflow: "hidden" },
-  fill: { height: 6, borderRadius: 99, backgroundColor: colors.primary },
-  count: { fontFamily: fonts.body, fontSize: 13, color: colors.textMuted, minWidth: 56, textAlign: "right" },
+  card: { backgroundColor: colors.surface, borderRadius: 12, padding: 16, gap: 20, borderWidth: 1, borderColor: colors.chip },
+  input: { minHeight: 222, fontFamily: fonts.body, fontSize: 16, lineHeight: 22, letterSpacing: -0.32, color: colors.inkDeep, padding: 0, textAlignVertical: "top" },
+  counterRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  track: { flex: 1, height: 6, borderRadius: 3, backgroundColor: colors.chip, overflow: "hidden" },
+  fill: { height: 6, borderRadius: 3, backgroundColor: colors.primary },
+  count: { fontFamily: fonts.heading, fontSize: 13, lineHeight: 18, color: colors.textSecondary, minWidth: 51, textAlign: "right" },
 });

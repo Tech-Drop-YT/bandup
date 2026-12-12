@@ -7,6 +7,7 @@ import { AuthFooter, EMAIL_PATTERN, FormMessage, GoogleButton, OrDivider } from 
 import { Button } from "@/components/Button";
 import { LockIcon, MailIcon } from "@/components/icons";
 import { useAuthStore } from "@/store/useAuthStore";
+import { goAfterAuth } from "@/lib/afterAuth";
 import { colors } from "@/theme/tokens";
 
 /** Login (Figma 1:2090). */
@@ -27,7 +28,7 @@ export default function LoginRoute() {
     setBusy("google");
     try {
       const { cancelled } = await signInWithGoogle();
-      if (!cancelled) router.replace("/home");
+      if (!cancelled) void goAfterAuth();
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -41,7 +42,7 @@ export default function LoginRoute() {
     setBusy("email");
     try {
       await signInWithEmail(email, password);
-      router.replace("/home");
+      void goAfterAuth();
     } catch (e) {
       setError((e as Error).message);
     } finally {

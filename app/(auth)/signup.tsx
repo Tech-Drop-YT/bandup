@@ -7,6 +7,7 @@ import { AuthFooter, EMAIL_PATTERN, FormMessage, GoogleButton, MIN_PASSWORD, OrD
 import { Button } from "@/components/Button";
 import { LockIcon, MailIcon, UserIcon } from "@/components/icons";
 import { useAuthStore } from "@/store/useAuthStore";
+import { goAfterAuth } from "@/lib/afterAuth";
 import { colors } from "@/theme/tokens";
 
 /**
@@ -33,7 +34,7 @@ export default function SignupRoute() {
     setBusy("google");
     try {
       const { cancelled } = await signInWithGoogle();
-      if (!cancelled) router.replace("/home");
+      if (!cancelled) void goAfterAuth();
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -48,7 +49,7 @@ export default function SignupRoute() {
     try {
       const { needsVerification } = await signUpWithEmail(name, email, password);
       if (needsVerification) router.push({ pathname: "/(auth)/verify-otp", params: { email: email.trim(), mode: "signup" } });
-      else router.replace("/home");
+      else void goAfterAuth();
     } catch (e) {
       setError((e as Error).message);
     } finally {

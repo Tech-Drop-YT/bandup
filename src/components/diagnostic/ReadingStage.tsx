@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { READING, TFNG_OPTIONS } from "@/content/diagnostic";
 import { useDiagnosticStore } from "@/store/useDiagnosticStore";
-import { colors, fonts, radius } from "@/theme/tokens";
+import { colors, fonts } from "@/theme/tokens";
 import { QuestionBlock } from "./QuestionBlock";
 
 export function ReadingStage() {
@@ -16,6 +16,7 @@ export function ReadingStage() {
   return (
     <>
       <View style={styles.passage}>
+        <View style={{ gap: 12 }}>
         <Text style={styles.title}>{READING.title}</Text>
         {expanded ? (
           <ScrollView style={styles.fullScroll} nestedScrollEnabled showsVerticalScrollIndicator>
@@ -32,6 +33,7 @@ export function ReadingStage() {
             {READING.passage[0]}
           </Text>
         )}
+        </View>
         <Pressable onPress={() => setExpanded((v) => !v)} accessibilityRole="button" hitSlop={8}>
           <Text style={styles.toggle}>{expanded ? "Show less" : "Click to view more"}</Text>
         </Pressable>
@@ -45,16 +47,18 @@ export function ReadingStage() {
           options={TFNG_OPTIONS}
           selected={selected ? TFNG_OPTIONS.indexOf(selected) : null}
           onSelect={(i) => answer(questionIndex, TFNG_OPTIONS[i])}
+          numberFont="heading"
         />
       ) : null}
     </>
   );
 }
 
+/** Figma 1:689 passage card. */
 const styles = StyleSheet.create({
-  passage: { backgroundColor: colors.surface, borderRadius: radius.card, padding: 18, gap: 10, borderWidth: 1, borderColor: colors.border },
-  title: { fontFamily: fonts.heading, fontSize: 18, lineHeight: 24, color: colors.textPrimary },
-  body: { fontFamily: fonts.body, fontSize: 15, lineHeight: 22, color: colors.textBody },
+  passage: { backgroundColor: colors.surface, borderRadius: 12, padding: 16, gap: 20, borderWidth: 1, borderColor: colors.chip },
+  title: { fontFamily: fonts.heading, fontSize: 18, lineHeight: 24, letterSpacing: -0.09, color: colors.ink },
+  body: { fontFamily: fonts.body, fontSize: 16, lineHeight: 22, letterSpacing: -0.32, color: colors.textBody },
   fullScroll: { maxHeight: 300 },
-  toggle: { fontFamily: fonts.bodySemibold, fontSize: 14, color: colors.primary, textDecorationLine: "underline" },
+  toggle: { fontFamily: fonts.heading, fontSize: 16, lineHeight: 18, color: colors.primary, textDecorationLine: "underline" },
 });

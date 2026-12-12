@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { ChevronLeft } from "@/components/icons";
-import { colors, fonts, spacing } from "@/theme/tokens";
+import { colors, fonts } from "@/theme/tokens";
 
 const LABELS = ["Listening", "Reading", "Writing", "Speaking"] as const;
 
@@ -19,7 +19,7 @@ export function DiagnosticHeader({ stage, activeProgress, onBack, onSkip }: Prop
     <View style={styles.wrap}>
       <View style={styles.topRow}>
         <Pressable onPress={onBack} accessibilityRole="button" accessibilityLabel="Go back" hitSlop={8} style={styles.back}>
-          <ChevronLeft size={20} color={colors.textPrimary} />
+          <ChevronLeft size={20} color={colors.ink} />
         </Pressable>
         <Text style={styles.title} accessibilityRole="header">
           Quick Band Check
@@ -54,26 +54,18 @@ export function DiagnosticHeader({ stage, activeProgress, onBack, onSkip }: Prop
   );
 }
 
+/** Figma 1:417 header: 37px back, Nunito Bold 16 title, 9px skill tracks 12px apart. */
 const styles = StyleSheet.create({
-  wrap: { paddingHorizontal: spacing.gutter, paddingTop: spacing.sm, gap: 14, paddingBottom: spacing.lg },
+  wrap: { paddingHorizontal: 20, gap: 14, paddingBottom: 24 },
   topRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  back: {
-    width: 37,
-    height: 37,
-    borderRadius: 20,
-    backgroundColor: colors.surface,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  title: { fontFamily: fonts.heading, fontSize: 17, color: colors.textPrimary },
+  back: { width: 37, height: 37, borderRadius: 20, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center" },
+  title: { fontFamily: fonts.heading, fontSize: 16, lineHeight: 18, color: colors.ink },
   skipWrap: { width: 37, alignItems: "flex-end" },
-  skip: { fontFamily: fonts.heading, fontSize: 15, color: colors.textSubtle },
-  segments: { flexDirection: "row", gap: 6 },
-  segment: { flex: 1, gap: 6 },
-  track: { height: 6, borderRadius: 99, backgroundColor: colors.track, overflow: "hidden" },
-  fill: { height: 6, borderRadius: 99, backgroundColor: colors.primary },
-  label: { fontFamily: fonts.body, fontSize: 12, color: colors.textSubtle, textAlign: "center" },
-  labelActive: { fontFamily: fonts.bodyMedium, color: colors.textPrimary },
+  skip: { fontFamily: fonts.heading, fontSize: 14, lineHeight: 18, color: colors.textSubtle },
+  segments: { flexDirection: "row", gap: 12 },
+  segment: { flex: 1, gap: 11 },
+  track: { height: 9, borderRadius: 99, backgroundColor: colors.track, overflow: "hidden" },
+  fill: { height: 9, borderRadius: 99, backgroundColor: colors.primary },
+  label: { fontFamily: fonts.heading, fontSize: 14, lineHeight: 18, color: colors.placeholder, textAlign: "center" },
+  labelActive: { color: colors.ink },
 });

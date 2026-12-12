@@ -61,7 +61,7 @@ export type TfngAnswer = (typeof TFNG_OPTIONS)[number];
 
 export const READING = {
   title: "Urban Vertical Farming & Water Efficiency",
-  excerptLines: 6,
+  excerptLines: 7,
   passage: [
     "As cities grow, most leafy vegetables travel hundreds of kilometres to reach them. Vertical farms in converted warehouses grow food inside city neighbourhoods on stacked trays. Closed-loop misting systems recycle water and use up to 95 percent less fresh water than traditional open-field agriculture.",
     "Because the crops grow indoors under LED lighting, harvests are no longer tied to the seasons. A single facility can produce lettuce, basil and microgreens every month of the year, and growers report yields per square metre many times higher than conventional farms.",
@@ -84,7 +84,7 @@ export const WRITING = {
 
 export const SPEAKING = {
   prompt: "Describe a skill you learned that helped you in your studies or work.",
-  cues: ["What the skill was", "How and when you learned it", "Why it helps you"],
+  cues: ["What the skill was.", "How you learned it.", "Why it helps you."],
   maxSeconds: 60,
   minSeconds: 3,
 };

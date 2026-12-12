@@ -84,6 +84,8 @@ export function Pill({ label, tone, icon, size = "sm" }: { label: string; tone: 
     <View
       style={[
         styles.pill,
+        // A "md" pill sits beside other content (exam-date summary), so center it on the row.
+        size === "md" ? { alignSelf: "center" } : null,
         // Figma badge: 24px tall, 4/11/4/9 padding.
         { backgroundColor: t.bg, paddingVertical: size === "md" ? 6 : 4, paddingLeft: size === "md" ? 12 : 9, paddingRight: size === "md" ? 12 : 11 },
       ]}
@@ -96,6 +98,8 @@ export function Pill({ label, tone, icon, size = "sm" }: { label: string; tone: 
           lineHeight: size === "md" ? 18 : 16,
           letterSpacing: size === "md" ? 0 : -0.24,
           color: t.fg,
+          includeFontPadding: false,
+          textAlignVertical: "center",
         }}
       >
         {label}
