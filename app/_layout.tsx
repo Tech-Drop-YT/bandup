@@ -55,7 +55,7 @@ export default function RootLayout() {
         <Stack.Screen name="welcome" options={{ gestureEnabled: false }} />
         <Stack.Screen name="(auth)" options={{ animation: "slide_from_right" }} />
         <Stack.Screen name="auth/callback" />
-        <Stack.Screen name="home" options={{ gestureEnabled: false }} />
+        <Stack.Screen name="(tabs)" options={{ gestureEnabled: false }} />
         <Stack.Screen name="onboarding" options={{ animation: "slide_from_right" }} />
         <Stack.Screen name="diagnostic" options={{ animation: "slide_from_right", gestureEnabled: false }} />
         <Stack.Screen name="paywall" options={{ animation: "slide_from_bottom" }} />
