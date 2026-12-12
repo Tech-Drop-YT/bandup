@@ -1,46 +1,34 @@
 import { useEffect, useRef } from "react";
-import { Animated, Easing, StyleSheet, View, useWindowDimensions } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
+import { Animated, Easing, Image, StyleSheet, View, useWindowDimensions } from "react-native";
 import { StatusBar } from "expo-status-bar";
 import { router } from "expo-router";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { KiloHead } from "@/components/mascot/KiloHead";
-import { Sparkle } from "@/components/Sparkle";
-import { Wordmark } from "@/components/Wordmark";
+import Svg, { Path, SvgXml } from "react-native-svg";
+import { KILO_SPLASH_SVG, SPARKLE_COLOR, SPARKLE_PATH } from "@/components/splash/splashArt";
 import { useAuthStore } from "@/store/useAuthStore";
-import { colors } from "@/theme/tokens";
 
 /** Time on the splash before moving on, in ms. */
 const SPLASH_DURATION = 2200;
 
-/** The Figma frame is 390 x 844; art positions below are in that space. */
+/** The Figma frame is 390 x 844; art positions below are Figma coordinates. */
 const DESIGN_W = 390;
 const DESIGN_H = 844;
 
-/** Comet trail geometry: a rounded band rising at 35 degrees to a head behind Kilo. */
-const TRAIL_ANGLE = "-35deg";
-const HEAD = { x: 240, y: 430 };
+/** Exported from Figma frame 1:155 (status bar, Kilo and sparkles left out so they can animate). */
+const BACKGROUND = require("../assets/splash/splash-bg.jpg");
 
-function trailBand(length: number, thickness: number) {
-  const reach = length / 2 - thickness / 2;
-  const cx = HEAD.x - reach * Math.cos((35 * Math.PI) / 180);
-  const cy = HEAD.y + reach * Math.sin((35 * Math.PI) / 180);
-  return { left: cx - length / 2, top: cy - thickness / 2, width: length, height: thickness };
-}
+/** Render bounds of Kilo head (1:178) in the frame. */
+const KILO_BOX = { x: 99.9, y: 319.9, w: 246.57, h: 210.91 };
 
 const SPARKLES = [
-  { x: 55, y: 320, size: 26, color: colors.accentYellow, delay: 0 },
-  { x: 328, y: 248, size: 22, color: colors.accentYellow, delay: 350 },
-  { x: 312, y: 528, size: 22, color: colors.accentSky, delay: 700 },
+  { x: 55.07, y: 319.9, size: 24.91, delay: 0 },
+  { x: 328, y: 248, size: 22, delay: 350 },
+  { x: 313.03, y: 528, size: 22, delay: 700 },
 ] as const;
 
 export default function SplashRoute() {
-  const { width, height } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
-
-  const scale = Math.min(width / DESIGN_W, height / DESIGN_H);
-  const canvasLeft = (width - DESIGN_W * scale) / 2;
-  const canvasTop = (height - DESIGN_H * scale) / 2;
+  const { width } = useWindowDimensions();
+  /** Figma px to device px. The art is pinned to the top, like the Figma frame. */
+  const s = width / DESIGN_W;
 
   const entrance = useRef(new Animated.Value(0)).current;
   const float = useRef(new Animated.Value(0)).current;
@@ -98,88 +86,51 @@ export default function SplashRoute() {
     opacity: entrance,
     transform: [{ scale: entrance.interpolate({ inputRange: [0, 1], outputRange: [0.86, 1] }) }],
   };
-  const wordmarkStyle = {
-    opacity: entrance,
-    transform: [{ translateY: entrance.interpolate({ inputRange: [0, 1], outputRange: [-12, 0] }) }],
-  };
   const kiloFloat = {
-    transform: [{ translateY: float.interpolate({ inputRange: [0, 1], outputRange: [0, -6] }) }, { rotate: "12deg" }],
+    transform: [{ translateY: float.interpolate({ inputRange: [0, 1], outputRange: [0, -6 * s] }) }],
   };
-
-  const halo = trailBand(780, 262);
-  const trail = trailBand(760, 224);
 
   return (
     <View style={styles.root}>
       <StatusBar style="light" />
-      <LinearGradient colors={colors.splashGradient} locations={[0, 0.5, 1]} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={StyleSheet.absoluteFill} />
+      <Image source={BACKGROUND} style={{ position: "absolute", left: 0, top: 0, width, height: DESIGN_H * s }} resizeMode="stretch" />
 
-      {/* Art canvas in Figma coordinates, scaled to the device. */}
       <Animated.View
         pointerEvents="none"
         style={[
-          {
-            position: "absolute",
-            left: canvasLeft,
-            top: canvasTop,
-            width: DESIGN_W,
-            height: DESIGN_H,
-            transform: [
-              { translateX: (DESIGN_W * (scale - 1)) / 2 },
-              { translateY: (DESIGN_H * (scale - 1)) / 2 },
-              { scale },
-            ],
-          },
+          { position: "absolute", left: KILO_BOX.x * s, top: KILO_BOX.y * s, width: KILO_BOX.w * s, height: KILO_BOX.h * s },
+          artStyle,
         ]}
       >
-        <Animated.View style={[StyleSheet.absoluteFill, artStyle]}>
-          {/* Faint speed streaks */}
-          <View style={[styles.streak, { left: -30, top: 190, width: 150, height: 24, opacity: 0.08 }]} />
-          <View style={[styles.streak, { left: 50, top: 200, width: 70, height: 12, opacity: 0.08 }]} />
-          <View style={[styles.streak, { left: 315, top: 290, width: 72, height: 12, opacity: 0.1 }]} />
-          <View style={[styles.streak, { left: 170, top: 640, width: 190, height: 44, opacity: 0.06 }]} />
-
-          {/* Comet trail: soft halo, then the solid white band */}
-          <View style={[styles.band, halo, { backgroundColor: "rgba(255,255,255,0.14)" }]} />
-          <View style={[styles.band, trail, { backgroundColor: colors.white }]} />
-
-          {/* Kilo at the head of the trail */}
-          <Animated.View style={[{ position: "absolute", left: HEAD.x - 100, top: HEAD.y - 106 }, kiloFloat]}>
-            <KiloHead width={212} />
-          </Animated.View>
-
-          {SPARKLES.map((s, i) => (
-            <Animated.View
-              key={i}
-              style={{
-                position: "absolute",
-                left: s.x,
-                top: s.y,
-                opacity: twinkles[i].interpolate({ inputRange: [0, 1], outputRange: [0.55, 1] }),
-                transform: [{ scale: twinkles[i].interpolate({ inputRange: [0, 1], outputRange: [0.8, 1.1] }) }],
-              }}
-            >
-              <Sparkle size={s.size} color={s.color} />
-            </Animated.View>
-          ))}
+        <Animated.View style={kiloFloat}>
+          <SvgXml xml={KILO_SPLASH_SVG} width={KILO_BOX.w * s} height={KILO_BOX.h * s} />
         </Animated.View>
       </Animated.View>
 
-      <Animated.View style={[styles.wordmark, { top: insets.top + 32 }, wordmarkStyle]}>
-        <Wordmark size={40} />
-      </Animated.View>
+      {SPARKLES.map((p, i) => (
+        <Animated.View
+          key={i}
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            left: p.x * s,
+            top: p.y * s,
+            width: p.size * s,
+            height: p.size * s,
+            opacity: twinkles[i].interpolate({ inputRange: [0, 1], outputRange: [0.7, 1] }),
+            transform: [{ scale: twinkles[i].interpolate({ inputRange: [0, 1], outputRange: [0.85, 1] }) }],
+          }}
+        >
+          <Svg width={p.size * s} height={p.size * s} viewBox="0 0 22 22">
+            <Path d={SPARKLE_PATH} fill={SPARKLE_COLOR} />
+          </Svg>
+        </Animated.View>
+      ))}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.primaryDeep, overflow: "hidden" },
-  wordmark: { position: "absolute", left: 0, right: 0, alignItems: "center" },
-  band: { position: "absolute", borderRadius: 999, transform: [{ rotate: TRAIL_ANGLE }] },
-  streak: {
-    position: "absolute",
-    borderRadius: 999,
-    backgroundColor: "#FFFFFF",
-    transform: [{ rotate: TRAIL_ANGLE }],
-  },
+  // Matches the bottom of the Figma gradient, for screens taller than 390:844.
+  root: { flex: 1, backgroundColor: "#0E1F78", overflow: "hidden" },
 });

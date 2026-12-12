@@ -31,7 +31,7 @@ export function Button({ label, onPress, variant = "primary", testID, disabled =
         <View
           style={{
             borderRadius: radius.pill,
-            backgroundColor: disabled ? (isPrimary ? "#9DB6F7" : colors.border) : isPrimary ? colors.primaryShadow : colors.border,
+            backgroundColor: disabled ? (isPrimary ? "#9DB6F7" : colors.border) : isPrimary ? colors.primaryShadow : colors.track,
             paddingBottom: pressed ? 0 : lip,
             marginTop: pressed ? lip : 0,
           }}
@@ -39,13 +39,14 @@ export function Button({ label, onPress, variant = "primary", testID, disabled =
           <View
             className="items-center justify-center rounded-pill"
             style={{
-              paddingVertical: 16,
+              // Figma Button: primary 54px tall, secondary 58px with a 2px border.
+              height: isPrimary ? 54 : 58,
               backgroundColor: disabled ? (isPrimary ? "#B5C9FF" : colors.chip) : isPrimary ? colors.primary : colors.surface,
-              borderWidth: isPrimary ? 0 : 1.5,
-              borderColor: colors.border,
+              borderWidth: isPrimary ? 0 : 2,
+              borderColor: colors.track,
             }}
           >
-            <Text style={[typography.button, { color: isPrimary ? colors.white : colors.textPrimary }]}>{label}</Text>
+            <Text style={[typography.button, { color: isPrimary ? colors.white : colors.buttonInk }]}>{label}</Text>
           </View>
         </View>
       )}

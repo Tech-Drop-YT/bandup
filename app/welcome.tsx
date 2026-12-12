@@ -1,50 +1,55 @@
 import { useRef } from "react";
-import { Animated, Text, View, useWindowDimensions, type ListRenderItem } from "react-native";
+import { Animated, Image, Text, View, useWindowDimensions, type ImageSourcePropType, type ListRenderItem } from "react-native";
 import { router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button } from "@/components/Button";
-import { AiFeedbackHero, HERO_H, HERO_W, HeroCanvas, ListeningHero, VisaBandHero } from "@/components/welcome/Heroes";
 import { useAppStore } from "@/store/useAppStore";
-import { colors, spacing, typography } from "@/theme/tokens";
+import { colors, typography } from "@/theme/tokens";
 
 type Slide = {
   key: string;
   title: string;
   subtitle: string;
-  Hero: () => React.JSX.Element;
+  /** Hero art exported from the Figma frame (photo, floating cards, flags, Kilo). */
+  hero: ImageSourcePropType;
 };
 
+/** Figma frames 1:190, 1:247 and 1:314. */
 const SLIDES: Slide[] = [
   {
     key: "ai-feedback",
     title: "Master IELTS. Hit\nyour target band.",
     subtitle: "AI examiner feedback for Writing & Speaking,\nplus targeted daily drills.",
-    Hero: AiFeedbackHero,
+    hero: require("../assets/welcome/hero-ai-feedback.png"),
   },
   {
     key: "listening",
     title: "Listen like it’s the\nreal test.",
     subtitle: "British, Australian and American accents.\nAudio plays once, just like exam day.",
-    Hero: ListeningHero,
+    hero: require("../assets/welcome/hero-listening.png"),
   },
   {
     key: "visa-band",
     title: "Your band. Your visa.\nYour future.",
     subtitle: "Hit the score your university or visa needs,\nwith a daily plan built around your exam.",
-    Hero: VisaBandHero,
+    hero: require("../assets/welcome/hero-visa-band.png"),
   },
 ];
 
-const HERO_TOP = 12;
-const HERO_BOTTOM = 24;
+/** Figma measurements (390 wide frame). */
+const HERO_W = 390;
+const HERO_H = 441; // y 54 to 495
 const DOT = 8;
 const DOT_ACTIVE = 22;
-const DOTS_GAP = 14;
-/** Rough height of the heading + subtitle block, used to size the hero. */
-const TEXT_BLOCK = 34 * 2 + 16 + 22 * 2;
-/** Two 57px buttons, the gap between them and the gap above them. */
-const CTA_BLOCK = 57 * 2 + 16 + 24;
+const DOT_GAP = 6;
+const PAGER_TO_TITLE = 14; // pager ends at 503, heading starts at 517
+const TITLE_H = 68;
+const TITLE_TO_BODY = 16;
+const BODY_H = 44;
+const BODY_TO_CTA = 24;
+const CTA_H = 54 + 3 + 13 + 58 + 2; // two buttons, their lips and the 16px gap
+const CONTENT_H = DOT + PAGER_TO_TITLE + TITLE_H + TITLE_TO_BODY + BODY_H + BODY_TO_CTA + CTA_H;
 
 export default function WelcomeRoute() {
   const { width, height } = useWindowDimensions();
@@ -52,21 +57,21 @@ export default function WelcomeRoute() {
   const markWelcomeSeen = useAppStore((s) => s.markWelcomeSeen);
   const scrollX = useRef(new Animated.Value(0)).current;
 
-  const available = height - insets.top - insets.bottom - 16 - CTA_BLOCK - TEXT_BLOCK - DOT - DOTS_GAP - HERO_TOP - HERO_BOTTOM;
-  const heroScale = Math.max(0.6, Math.min(width / HERO_W, available / HERO_H));
-  const heroHeight = HERO_H * heroScale;
-  const dotsTop = HERO_TOP + heroHeight + HERO_BOTTOM;
+  // Figma: 45px from the secondary button lip to the bottom, with a 34px home indicator.
+  const bottomPad = insets.bottom > 0 ? insets.bottom + 11 : 20;
+  // Hero is full width like Figma; on short screens it shrinks so the CTAs still fit.
+  const available = height - insets.top - CONTENT_H - bottomPad;
+  const heroScale = Math.min(width / HERO_W, available / HERO_H);
+  const heroW = HERO_W * heroScale;
+  const heroH = HERO_H * heroScale;
+  const slideH = heroH + DOT + PAGER_TO_TITLE + TITLE_H + TITLE_TO_BODY + BODY_H;
 
   const renderItem: ListRenderItem<Slide> = ({ item }) => (
-    <View style={{ width, overflow: "hidden" }} accessible accessibilityLabel={`${item.title} ${item.subtitle}`.replace(/\n/g, " ")}>
-      <View style={{ paddingTop: HERO_TOP, paddingBottom: HERO_BOTTOM, alignItems: "center" }}>
-        <HeroCanvas scale={heroScale}>
-          <item.Hero />
-        </HeroCanvas>
-      </View>
-      <View style={{ marginTop: DOT + DOTS_GAP, paddingHorizontal: spacing.gutter, gap: spacing.lg }}>
-        <Text style={[typography.h1, { color: colors.textPrimary, textAlign: "center" }]}>{item.title}</Text>
-        <Text style={[typography.body, { color: colors.textMuted, textAlign: "center" }]}>{item.subtitle}</Text>
+    <View style={{ width, height: slideH }} accessible accessibilityLabel={`${item.title} ${item.subtitle}`.replace(/\n/g, " ")}>
+      <Image source={item.hero} style={{ width: heroW, height: heroH, alignSelf: "center" }} resizeMode="contain" />
+      <View style={{ marginTop: DOT + PAGER_TO_TITLE, paddingHorizontal: 20, alignItems: "center" }}>
+        <Text style={[typography.h1, { color: colors.ink, textAlign: "center", height: TITLE_H }]}>{item.title}</Text>
+        <Text style={[typography.body, { color: colors.textBody, textAlign: "center", marginTop: TITLE_TO_BODY }]}>{item.subtitle}</Text>
       </View>
     </View>
   );
@@ -77,10 +82,10 @@ export default function WelcomeRoute() {
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top }}>
+    <View style={{ flex: 1, backgroundColor: colors.sheet, paddingTop: insets.top }}>
       <StatusBar style="dark" />
 
-      <View style={{ flex: 1 }}>
+      <View style={{ height: slideH }}>
         <Animated.FlatList
           data={SLIDES}
           keyExtractor={(s) => s.key}
@@ -95,7 +100,7 @@ export default function WelcomeRoute() {
         />
 
         {/* Pager: the active dot stretches into a blue pill */}
-        <View pointerEvents="none" style={{ position: "absolute", top: dotsTop, left: 0, right: 0, flexDirection: "row", justifyContent: "center", gap: 6 }}>
+        <View pointerEvents="none" style={{ position: "absolute", top: heroH, left: 0, right: 0, flexDirection: "row", justifyContent: "center", gap: DOT_GAP }}>
           {SLIDES.map((s, i) => {
             const inputRange = [(i - 1) * width, i * width, (i + 1) * width];
             return (
@@ -118,11 +123,10 @@ export default function WelcomeRoute() {
       </View>
 
       {/* Sticky CTAs, identical on every slide */}
-      <View style={{ paddingHorizontal: spacing.gutter, paddingTop: spacing.xxl, paddingBottom: insets.bottom + spacing.lg, gap: spacing.lg }}>
+      <View style={{ flex: 1, justifyContent: "flex-end", paddingHorizontal: 20, paddingTop: BODY_TO_CTA, paddingBottom: bottomPad, gap: 13 }}>
         <Button label="Start 3-Day Free Trial" onPress={() => go("/onboarding")} testID="cta-trial" />
         <Button label="I already have an account" variant="secondary" onPress={() => go("/(auth)/login")} testID="cta-login" />
       </View>
     </View>
   );
 }
-
