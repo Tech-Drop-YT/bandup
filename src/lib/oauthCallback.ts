@@ -1,5 +1,4 @@
 import * as Linking from "expo-linking";
-import { makeRedirectUri } from "expo-auth-session";
 import type { Session } from "@supabase/supabase-js";
 import { requireSupabase } from "@/lib/supabase";
 
@@ -9,7 +8,9 @@ import { requireSupabase } from "@/lib/supabase";
  * Every form must be listed in Supabase → Authentication → URL Configuration → Redirect URLs.
  */
 export function oauthRedirectUri(): string {
-  return makeRedirectUri({ path: "auth/callback" });
+  // Same result as expo-auth-session's makeRedirectUri({ path: "auth/callback" }), without
+  // pulling in expo-crypto, whose native module intermittently failed to load in Expo Go.
+  return Linking.createURL("auth/callback");
 }
 
 export type AuthCallbackParams = {
