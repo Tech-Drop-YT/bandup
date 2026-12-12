@@ -274,7 +274,7 @@ function Donut({ bands }: { bands: Record<Module, number | null> }) {
 
 const styles = StyleSheet.create({
   root: { flex: 1 },
-  content: { paddingHorizontal: 20, paddingBottom: 32, gap: 14 },
+  content: { paddingHorizontal: 20, paddingBottom: 120, gap: 14 },
   header: { height: 34, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   title: { fontFamily: fonts.heading, fontSize: 28, lineHeight: 34, letterSpacing: -0.28, color: colors.ink },
   delta: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: "#DDF7EE", borderRadius: 14, paddingVertical: 6, paddingLeft: 10, paddingRight: 12 },

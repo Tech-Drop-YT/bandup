@@ -214,7 +214,7 @@ const styles = StyleSheet.create({
   filter: { height: 28, paddingHorizontal: 13, borderRadius: 999, backgroundColor: colors.surface, justifyContent: "center" },
   filterText: { fontFamily: fonts.headingMedium, fontSize: 12, lineHeight: 13, letterSpacing: -0.24 },
 
-  content: { paddingHorizontal: 20, paddingBottom: 32, gap: 14 },
+  content: { paddingHorizontal: 20, paddingBottom: 120, gap: 14 },
   mock: { backgroundColor: colors.surface, borderRadius: 20, padding: 14, gap: 10 },
   mockTop: { flexDirection: "row", alignItems: "center", gap: 12 },
   mockPhoto: { width: 62, height: 59, borderRadius: 14 },

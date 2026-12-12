@@ -1,62 +1,83 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
+import { LinearGradient } from "expo-linear-gradient";
 import { SvgXml } from "react-native-svg";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { BottomTabBarProps } from "expo-router/js-tabs";
 import { TAB_ICONS, tint } from "@/components/tabs/tabIcons";
-import { colors, fonts } from "@/theme/tokens";
+import { colors } from "@/theme/tokens";
 
-const TABS: Record<string, { label: string; icon: keyof typeof TAB_ICONS; activeIcon?: keyof typeof TAB_ICONS }> = {
-  home: { label: "Home", icon: "homeOutline", activeIcon: "home" },
+const TABS: Record<string, { label: string; icon: keyof typeof TAB_ICONS }> = {
+  home: { label: "Home", icon: "homeOutline" },
   practice: { label: "Practice", icon: "practice" },
   progress: { label: "Progress", icon: "progress" },
   profile: { label: "Profile", icon: "profile" },
 };
 
-/** Figma "Tab bar (docked)" (Home 1:2361): white bar, 56x30 pill indicator, Nunito 14 labels. */
+const INACTIVE = "#64748B";
+/** Scroll views on the tabs leave this much room at the bottom so content clears the pill. */
+export const TAB_BAR_SPACE = 120;
+
+/**
+ * Floating white pill tab bar: the active tab sits in a solid #2F6BFF pill with a white icon,
+ * the others are slate outline icons. A soft fade behind it lets content scroll underneath.
+ */
 export function TabBar({ state, navigateToTab }: BottomTabBarProps) {
   const insets = useSafeAreaInsets();
+  const bottom = Math.max(insets.bottom, 12) + 4;
   return (
-    <View style={[styles.bar, { paddingBottom: Math.max(insets.bottom, 12) }]}>
-      {state.routes.map((route, index) => {
-        const tab = TABS[route.name];
-        if (!tab) return null;
-        const focused = state.index === index;
-        const color = focused ? colors.primary : colors.textSubtle;
-        const iconColor = focused ? colors.primary : colors.textSecondary;
-        const icon = focused && tab.activeIcon ? tab.activeIcon : tab.icon;
-        const onPress = () => {
-          if (!focused) navigateToTab(route.key);
-        };
-        return (
-          <Pressable
-            key={route.key}
-            onPress={onPress}
-            accessibilityRole="tab"
-            accessibilityState={{ selected: focused }}
-            accessibilityLabel={tab.label}
-            style={styles.tab}
-          >
-            <View style={[styles.indicator, focused && { backgroundColor: colors.primaryTint }]}>
-              <SvgXml xml={tint(TAB_ICONS[icon], iconColor)} width={22} height={22} />
-            </View>
-            <Text style={[styles.label, { color }]}>{tab.label}</Text>
-          </Pressable>
-        );
-      })}
+    <View style={styles.wrap} pointerEvents="box-none">
+      <LinearGradient
+        colors={["rgba(242,245,250,0)", "rgba(242,245,250,0.92)", colors.sheet]}
+        locations={[0, 0.55, 1]}
+        style={[styles.fade, { height: 62 + bottom + 40 }]}
+        pointerEvents="none"
+      />
+      <View style={[styles.pill, { marginBottom: bottom }]}>
+        {state.routes.map((route, index) => {
+          const tab = TABS[route.name];
+          if (!tab) return null;
+          const focused = state.index === index;
+          return (
+            <Pressable
+              key={route.key}
+              onPress={() => {
+                if (!focused) navigateToTab(route.key);
+              }}
+              accessibilityRole="tab"
+              accessibilityState={{ selected: focused }}
+              accessibilityLabel={tab.label}
+              hitSlop={4}
+              style={styles.tab}
+            >
+              <View style={[styles.active, focused && { backgroundColor: colors.primary }]}>
+                <SvgXml xml={tint(TAB_ICONS[tab.icon], focused ? "#FFFFFF" : INACTIVE)} width={22} height={22} />
+              </View>
+            </Pressable>
+          );
+        })}
+      </View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  bar: {
+  wrap: { position: "absolute", left: 0, right: 0, bottom: 0, alignItems: "center" },
+  fade: { position: "absolute", left: 0, right: 0, bottom: 0 },
+  pill: {
     flexDirection: "row",
-    backgroundColor: colors.surface,
-    paddingTop: 8,
-    paddingHorizontal: 8,
-    borderTopWidth: 1,
-    borderTopColor: colors.chip,
+    alignItems: "center",
+    gap: 2,
+    padding: 6,
+    borderRadius: 999,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
+    shadowColor: "#0F172A",
+    shadowOpacity: 0.1,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 8,
   },
-  tab: { flex: 1, alignItems: "center", gap: 4 },
-  indicator: { width: 56, height: 30, borderRadius: 10, alignItems: "center", justifyContent: "center" },
-  label: { fontFamily: fonts.heading, fontSize: 14, lineHeight: 18 },
+  tab: { width: 60, height: 50, alignItems: "center", justifyContent: "center" },
+  active: { width: 60, height: 50, borderRadius: 25, alignItems: "center", justifyContent: "center" },
 });

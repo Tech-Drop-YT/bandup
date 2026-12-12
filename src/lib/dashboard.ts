@@ -29,10 +29,12 @@ type DashboardData = {
   weaknesses: Weakness[];
   tests: PracticeTest[];
   roadmap: RoadmapTask[];
+  /** How many of today's roadmap tasks are done (daily_roadmap.completed_count). */
+  roadmapDone: number;
   vaultCount: number;
 };
 
-const EMPTY: DashboardData = { attempts: [], weaknesses: [], tests: [], roadmap: [], vaultCount: 0 };
+const EMPTY: DashboardData = { attempts: [], weaknesses: [], tests: [], roadmap: [], roadmapDone: 0, vaultCount: 0 };
 
 function localDate(d = new Date()): string {
   const m = `${d.getMonth() + 1}`.padStart(2, "0");
@@ -77,7 +79,7 @@ async function loadDashboard(userId: string): Promise<DashboardData> {
       .select("id, module, title, difficulty, test_type, questions_json, skill_tags")
       .order("sort_order", { ascending: true })
       .limit(200),
-    sb.from("daily_roadmap").select("task_1_json, task_2_json, task_3_json").eq("user_id", userId).eq("roadmap_date", localDate()).maybeSingle(),
+    sb.from("daily_roadmap").select("task_1_json, task_2_json, task_3_json, completed_count").eq("user_id", userId).eq("roadmap_date", localDate()).maybeSingle(),
     sb.from("mistake_vault").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("is_archived", false),
   ]);
   for (const r of [attempts, weaknesses, tests, roadmap, vault]) if (r.error) console.warn("[dashboard]", r.error.message);
@@ -97,6 +99,7 @@ async function loadDashboard(userId: string): Promise<DashboardData> {
     roadmap: roadmap.data
       ? [roadmap.data.task_1_json, roadmap.data.task_2_json, roadmap.data.task_3_json].map(toTask).filter((t): t is RoadmapTask => t != null)
       : [],
+    roadmapDone: Number(roadmap.data?.completed_count ?? 0),
     vaultCount: vault.count ?? 0,
   };
 }

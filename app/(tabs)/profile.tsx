@@ -191,7 +191,7 @@ function Row({ label, value, onPress, last }: { label: string; value: string; on
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.sheet },
-  content: { paddingHorizontal: 20, paddingBottom: 32, gap: 14 },
+  content: { paddingHorizontal: 20, paddingBottom: 120, gap: 14 },
   header: { height: 34, justifyContent: "center" },
   title: { fontFamily: fonts.heading, fontSize: 28, lineHeight: 34, letterSpacing: -0.28, color: colors.ink },
 
