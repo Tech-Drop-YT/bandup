@@ -4,12 +4,14 @@ import { router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Path } from "react-native-svg";
-import { Button } from "@/components/Button";
+import { Tap } from "@/components/Tap";
 import { ScoringHero, ScoringHeading } from "@/components/diagnostic/ScoringHero";
 import { useDiagnosticStore } from "@/store/useDiagnosticStore";
 import { useOnboardingStore } from "@/store/useOnboardingStore";
-import type { SkillScores } from "@/lib/scoring";
-import { colors, fonts } from "@/theme/tokens";
+import { overallBand, type SkillScores } from "@/lib/scoring";
+import { useAuthStore } from "@/store/useAuthStore";
+import Reanimated, { FadeIn, interpolateColor, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
+import { colors, fonts, typography } from "@/theme/tokens";
 
 type RowState = "waiting" | "checking" | "done";
 type Skill = "listening" | "reading" | "writing" | "speaking";
@@ -34,19 +36,20 @@ export default function ScoringRoute() {
   const insets = useSafeAreaInsets();
   const targetBand = useOnboardingStore((s) => s.targetBand);
   const computeScores = useDiagnosticStore((s) => s.computeScores);
+  const isSignedIn = useAuthStore((s) => s.session != null);
   const [scores, setScores] = useState<SkillScores | null>(null);
   const [elapsed, setElapsed] = useState(0);
   const t0 = useRef(Date.now());
 
   useEffect(() => {
-    // Local evaluator for now; Step 4 swaps this for a Supabase Edge Function.
+    // Local evaluator for now; a Supabase Edge Function can replace computeScores later.
     setScores(computeScores());
-    const tick = setInterval(() => setElapsed(Date.now() - t0.current), 150);
-    const go = setTimeout(() => router.replace("/diagnostic/result"), DONE_AT + 700);
-    return () => {
-      clearInterval(tick);
-      clearTimeout(go);
-    };
+    const tick = setInterval(() => {
+      const ms = Date.now() - t0.current;
+      setElapsed(ms);
+      if (ms >= DONE_AT) clearInterval(tick);
+    }, 100);
+    return () => clearInterval(tick);
   }, [computeScores]);
 
   const stateOf = (skill: Skill): RowState => {
@@ -56,50 +59,107 @@ export default function ScoringRoute() {
     return "waiting";
   };
 
+  const doneSkills = ROWS.filter((r) => stateOf(r.skill) === "done").map((r) => r.skill);
+  const allDone = doneSkills.length === ROWS.length;
+  // Pill shows the running band of the skills scored so far, then locks on the overall band.
+  const liveBand =
+    scores == null || doneSkills.length === 0
+      ? null
+      : allDone
+        ? scores.overall
+        : overallBand(doneSkills.map((k) => scores[k]));
+  // 25% per finished skill; full ring once all 4 are scored.
+  const progress = doneSkills.length / ROWS.length;
+
+  // Paywall (when PAYWALL_ENABLED) comes after sign-up via goAfterAuth, and ProGate guards the tabs.
+  const toPlan = () => (isSignedIn ? router.replace("/home") : router.push("/(auth)/signup"));
+
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
       <StatusBar style="dark" />
       <ScrollView contentContainerStyle={[styles.body, { paddingBottom: 110 + insets.bottom }]} showsVerticalScrollIndicator={false}>
-        <ScoringHero />
-        <View style={{ gap: 25 }}>
+        <ScoringHero band={liveBand} progress={progress} />
+        <Reanimated.View key={allDone ? "done" : "scoring"} entering={FadeIn.duration(350)} style={{ gap: 25 }}>
           <ScoringHeading
             target={targetBand}
-            title="Scoring your band…"
-            subtitle="Our AI examiner is checking all 4 skills. This takes about 20 seconds and uses no credits."
+            title={allDone && scores ? `Your starting band is ${scores.overall.toFixed(1)}` : "Scoring your band…"}
+            subtitle={
+              allDone
+                ? "All 4 skills scored · Ready to build your personalized prep plan."
+                : "Our AI examiner is checking all 4 skills. This takes about 20 seconds and uses no credits."
+            }
           />
-          <View style={styles.rows} accessibilityLiveRegion="polite">
-            {ROWS.map((r) => {
-              const state = stateOf(r.skill);
-              const score = scores?.[r.skill] ?? 0;
-              return (
-                <View key={r.skill} style={[styles.row, state === "waiting" && { opacity: 0.44 }]}>
-                  <View style={styles.rowLeft}>
-                    <StatusIcon state={state} />
-                    <View style={{ flex: 1, gap: 2 }}>
-                      <Text style={styles.rowLabel}>{r.label}</Text>
-                      {state === "checking" ? <Text style={styles.rowSub}>{r.checking}</Text> : null}
-                    </View>
+        </Reanimated.View>
+        <View style={styles.rows} accessibilityLiveRegion="polite">
+          {ROWS.map((r) => {
+            const state = stateOf(r.skill);
+            const score = scores?.[r.skill] ?? 0;
+            return (
+              <View key={r.skill} style={[styles.row, state === "waiting" && { opacity: 0.44 }]}>
+                <View style={styles.rowLeft}>
+                  <StatusIcon state={state} />
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={styles.rowLabel}>{r.label}</Text>
+                    {state === "checking" ? <Text style={styles.rowSub}>{r.checking}</Text> : null}
                   </View>
-                  {state === "done" ? (
-                    <Text style={styles.score}>
-                      {score.toFixed(1)}
-                      <Text style={styles.scoreMax}>/9.0</Text>
-                    </Text>
-                  ) : state === "waiting" ? (
-                    <View style={styles.waitingPill}>
-                      <Text style={styles.waiting}>Waiting</Text>
-                    </View>
-                  ) : null}
                 </View>
-              );
-            })}
-          </View>
+                {state === "done" ? (
+                  <Text style={styles.score}>
+                    {score.toFixed(1)}
+                    <Text style={styles.scoreMax}>/9.0</Text>
+                  </Text>
+                ) : state === "waiting" ? (
+                  <View style={styles.waitingPill}>
+                    <Text style={styles.waiting}>Waiting</Text>
+                  </View>
+                ) : null}
+              </View>
+            );
+          })}
         </View>
       </ScrollView>
       <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) }]}>
-        <Button label={`Build my Band ${targetBand.toFixed(1)} plan`} onPress={() => {}} disabled />
+        <PlanButton label={`Build my Band ${targetBand.toFixed(1)} plan`} enabled={allDone} onPress={toPlan} />
       </View>
     </View>
+  );
+}
+
+const CTA_OFF = "#D8E4FF";
+const CTA_OFF_TEXT = "#64748B";
+
+/** The primary pill CTA, fading from the disabled colours to #2F6BFF when scoring finishes. */
+function PlanButton({ label, enabled, onPress }: { label: string; enabled: boolean; onPress: () => void }) {
+  const on = useSharedValue(enabled ? 1 : 0);
+  useEffect(() => {
+    on.value = withTiming(enabled ? 1 : 0, { duration: 400 });
+  }, [enabled, on]);
+  const lipStyle = useAnimatedStyle(() => ({
+    backgroundColor: interpolateColor(on.value, [0, 1], [CTA_OFF, colors.primaryShadow]),
+    paddingBottom: 2 + on.value,
+  }));
+  const pillStyle = useAnimatedStyle(() => ({
+    backgroundColor: interpolateColor(on.value, [0, 1], [CTA_OFF, colors.primary]),
+  }));
+  const textStyle = useAnimatedStyle(() => ({
+    color: interpolateColor(on.value, [0, 1], [CTA_OFF_TEXT, "#FFFFFF"]),
+  }));
+  return (
+    <Tap
+      onPress={onPress}
+      disabled={!enabled}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{ disabled: !enabled }}
+      testID="scoring-cta"
+      style={({ pressed }) => ({ opacity: pressed && enabled ? 0.9 : 1 })}
+    >
+      <Reanimated.View style={[styles.ctaLip, lipStyle]}>
+        <Reanimated.View style={[styles.ctaPill, pillStyle]}>
+          <Reanimated.Text style={[typography.button, textStyle]}>{label}</Reanimated.Text>
+        </Reanimated.View>
+      </Reanimated.View>
+    </Tap>
   );
 }
 
@@ -167,5 +227,7 @@ const styles = StyleSheet.create({
   scoreMax: { color: colors.textSecondary },
   waitingPill: { paddingVertical: 6, paddingHorizontal: 10, borderRadius: 99 },
   waiting: { fontFamily: fonts.heading, fontSize: 14, lineHeight: 18, color: colors.chipInk },
+  ctaLip: { borderRadius: 999 },
+  ctaPill: { height: 54, borderRadius: 999, alignItems: "center", justifyContent: "center" },
   footer: { position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: 20, backgroundColor: colors.sheet },
 });

@@ -1,6 +1,8 @@
+import { useEffect } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Svg, { Circle, Path } from "react-native-svg";
 import { SvgXml } from "react-native-svg";
+import Animated, { Easing, useAnimatedProps, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { KILO_SCORING_SVG, SPARKLE_STAR_PATH } from "@/components/diagnostic/scoringArt";
 import { SPARKLE_COLOR } from "@/components/splash/splashArt";
 import { colors, fonts } from "@/theme/tokens";
@@ -8,29 +10,51 @@ import { colors, fonts } from "@/theme/tokens";
 const RING = 166; // 156 ring + 10 stroke
 const R = 78;
 const C = 2 * Math.PI * R;
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+/** Navy arc and score pill (the person asked for #0F172A). */
+const NAVY = "#0F172A";
 
 /**
- * Figma "Frame 57" (167x177) in Scoring · In Progress (1:1731) and Band Result (1:1871):
- * white ring, white inner disc, Kilo, three sparkles, and on the result an arc + band chip.
+ * Figma "Frame 57" (167x177) in Scoring · In Progress (1:1731):
+ * white ring, white inner disc, Kilo, three sparkles, a navy arc that animates to `progress`
+ * (0-1, 600ms ease) and the navy band pill on the ring's bottom edge once `band` is set.
  */
-export function ScoringHero({ band, progress }: { band?: number; progress?: number }) {
+export function ScoringHero({ band, progress = 0 }: { band?: number | null; progress?: number }) {
+  const p = useSharedValue(0);
+  const chip = useSharedValue(0);
+  useEffect(() => {
+    p.value = withTiming(Math.max(0, Math.min(1, progress)), { duration: 600, easing: Easing.out(Easing.cubic) });
+  }, [p, progress]);
+  const hasBand = band != null;
+  useEffect(() => {
+    chip.value = withTiming(hasBand ? 1 : 0, { duration: 300 });
+  }, [chip, hasBand]);
+
+  const arcProps = useAnimatedProps(() => ({
+    strokeDashoffset: C * (1 - p.value),
+    strokeOpacity: p.value > 0.002 ? 1 : 0,
+  }));
+  const chipStyle = useAnimatedStyle(() => ({
+    opacity: chip.value,
+    transform: [{ scale: 0.85 + 0.15 * chip.value }],
+  }));
+
   return (
     <View style={styles.hero}>
       <Svg width={RING} height={RING} style={styles.ring}>
         <Circle cx={RING / 2} cy={RING / 2} r={R} stroke="#FFFFFF" strokeWidth={10} fill="none" />
-        {progress != null ? (
-          <Circle
-            cx={RING / 2}
-            cy={RING / 2}
-            r={R}
-            stroke={colors.ink}
-            strokeWidth={10}
-            fill="none"
-            strokeLinecap="round"
-            strokeDasharray={`${C * Math.max(0.02, Math.min(1, progress))} ${C}`}
-            transform={`rotate(-90 ${RING / 2} ${RING / 2})`}
-          />
-        ) : null}
+        <AnimatedCircle
+          cx={RING / 2}
+          cy={RING / 2}
+          r={R}
+          stroke={NAVY}
+          strokeWidth={10}
+          fill="none"
+          strokeLinecap="round"
+          strokeDasharray={`${C} ${C}`}
+          animatedProps={arcProps}
+          transform={`rotate(-90 ${RING / 2} ${RING / 2})`}
+        />
       </Svg>
       <View style={styles.inner} />
       <View style={styles.kilo}>
@@ -39,13 +63,11 @@ export function ScoringHero({ band, progress }: { band?: number; progress?: numb
       <Star left={-13} top={13} size={20} color={SPARKLE_COLOR} />
       <Star left={181} top={47} size={14} color={colors.primary} />
       <Star left={167} top={15} size={10} color={SPARKLE_COLOR} />
-      {band != null ? (
-        <View style={styles.chipRow} pointerEvents="none">
-          <View style={styles.chip} accessibilityLabel={`Overall band ${band.toFixed(1)}`}>
-            <Text style={styles.chipText}>{band.toFixed(1)}</Text>
-          </View>
-        </View>
-      ) : null}
+      <View style={styles.chipRow} pointerEvents="none">
+        <Animated.View style={[styles.chip, chipStyle]} accessibilityLabel={hasBand ? `Band ${band.toFixed(1)}` : undefined}>
+          <Text style={styles.chipText}>{hasBand ? band.toFixed(1) : ""}</Text>
+        </Animated.View>
+      </View>
     </View>
   );
 }
@@ -68,7 +90,7 @@ const styles = StyleSheet.create({
     height: 34,
     paddingHorizontal: 16,
     borderRadius: 38,
-    backgroundColor: colors.ink,
+    backgroundColor: NAVY,
     borderWidth: 1,
     borderColor: colors.chip,
     alignItems: "center",
