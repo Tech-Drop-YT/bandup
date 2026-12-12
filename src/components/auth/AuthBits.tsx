@@ -1,3 +1,4 @@
+import { Tap } from "@/components/Tap";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { GoogleLogo } from "@/components/icons";
 import { colors, fonts, radius } from "@/theme/tokens";
@@ -5,7 +6,7 @@ import { colors, fonts, radius } from "@/theme/tokens";
 /** Outlined "Continue with Google" pill. */
 export function GoogleButton({ onPress, loading = false, label = "Continue with Google" }: { onPress: () => void; loading?: boolean; label?: string }) {
   return (
-    <Pressable
+    <Tap
       onPress={onPress}
       disabled={loading}
       accessibilityRole="button"
@@ -29,7 +30,7 @@ export function GoogleButton({ onPress, loading = false, label = "Continue with 
           <Text style={{ fontFamily: fonts.heading, fontSize: 16, lineHeight: 18, color: colors.textPrimary, marginLeft: 10 }}>{label}</Text>
         </>
       )}
-    </Pressable>
+    </Tap>
   );
 }
 

@@ -1,14 +1,23 @@
-import { Image, Platform, StyleSheet, type ImageSourcePropType } from "react-native";
+import { useState } from "react";
+import { Image, StyleSheet, View, type ImageSourcePropType } from "react-native";
 
 /**
  * A photo that fills its parent and crops like CSS `object-fit: cover`.
- * Native uses plain absoluteFill (edges pinned to 0). React Native Web needs an
- * explicit 100% size too, or it falls back to the image's own pixel size.
+ * The box is measured and the Image gets plain numbers, so it can't fall back
+ * to the photo's own pixel size (which showed only a blurry corner on Android).
  */
 export function CoverImage({ source }: { source: ImageSourcePropType }) {
-  return <Image source={source} style={[StyleSheet.absoluteFill, Platform.OS === "web" ? styles.web : null]} resizeMode="cover" />;
+  const [size, setSize] = useState<{ width: number; height: number } | null>(null);
+  return (
+    <View
+      pointerEvents="none"
+      style={StyleSheet.absoluteFill}
+      onLayout={(e) => {
+        const { width, height } = e.nativeEvent.layout;
+        if (!size || size.width !== width || size.height !== height) setSize({ width, height });
+      }}
+    >
+      {size ? <Image source={source} style={{ width: size.width, height: size.height }} resizeMode="cover" /> : null}
+    </View>
+  );
 }
-
-const styles = StyleSheet.create({
-  web: { width: "100%", height: "100%" },
-});

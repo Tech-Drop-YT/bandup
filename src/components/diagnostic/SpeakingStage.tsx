@@ -1,5 +1,6 @@
+import { Tap } from "@/components/Tap";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Animated, Easing, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, Easing, StyleSheet, Text, View } from "react-native";
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from "expo-audio";
 import Svg, { Path, Rect } from "react-native-svg";
 import { SPEAKING } from "@/content/diagnostic";
@@ -134,14 +135,14 @@ export function SpeakingStage({ controls }: { controls: ReturnType<typeof useSpe
             ]}
           />
           <View style={styles.halo} />
-          <Pressable
+          <Tap
             onPress={() => (recording ? void stop() : void start())}
             accessibilityRole="button"
             accessibilityLabel={recording ? "Stop recording" : "Start recording"}
             style={({ pressed }) => [styles.mic, { transform: [{ scale: pressed ? 0.96 : 1 }] }]}
           >
             {recording ? <StopIcon /> : <MicIcon />}
-          </Pressable>
+          </Tap>
         </View>
         <Text style={styles.micLabel}>{recording ? "Tap to stop" : elapsed > 0 ? "Tap to record again" : "Tap to start"}</Text>
         <Text style={styles.timer} accessibilityLiveRegion="polite">

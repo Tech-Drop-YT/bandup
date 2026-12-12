@@ -1,5 +1,6 @@
+import { Tap } from "@/components/Tap";
 import { useState } from "react";
-import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, StyleSheet, Text, View } from "react-native";
 import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { router } from "expo-router";
 import { CalendarIcon } from "@/components/icons";
@@ -45,7 +46,7 @@ export default function ExamDateStep() {
 
   return (
     <OnboardingLayout step={3} question="When is your IELTS exam?" onContinue={() => router.push("/onboarding/daily-goal")}>
-      <Pressable
+      <Tap
         onPress={openPicker}
         accessibilityRole="button"
         accessibilityLabel={`We'll plan for ${formatExamDate(examDate)}, ${days} days away. Tap to pick a different date.`}
@@ -61,7 +62,7 @@ export default function ExamDateStep() {
           </View>
         </View>
         <Pill label={`${days} ${days === 1 ? "day" : "days"}`} tone="orange" size="md" />
-      </Pressable>
+      </Tap>
 
       {showIosPicker && Platform.OS === "ios" ? (
         <View style={styles.iosPicker}>

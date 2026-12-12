@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Tap } from "@/components/Tap";
+import { StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import { MinusIcon, PlusIcon } from "@/components/icons";
 import { OnboardingLayout } from "@/components/onboarding/OnboardingLayout";
@@ -39,7 +40,7 @@ export default function DailyGoalStep() {
     <OnboardingLayout step={4} question="What's your daily IELTS study goal?" onContinue={() => router.push("/onboarding/notifications")}>
       <View style={styles.stepperCard}>
         <View style={styles.stepperRow}>
-          <Pressable
+          <Tap
             onPress={() => stepDailyMinutes(-1)}
             disabled={atMin}
             accessibilityRole="button"
@@ -47,12 +48,12 @@ export default function DailyGoalStep() {
             style={({ pressed }) => [styles.stepBtn, styles.stepMinus, { opacity: atMin ? 0.4 : pressed ? 0.8 : 1 }]}
           >
             <MinusIcon size={20} color={colors.inkDeep} />
-          </Pressable>
+          </Tap>
           <View style={{ alignItems: "center" }} accessibilityLiveRegion="polite">
             <Text style={styles.minutes}>{dailyMinutes} mins</Text>
             <Text style={styles.perDay}>per day</Text>
           </View>
-          <Pressable
+          <Tap
             onPress={() => stepDailyMinutes(1)}
             disabled={atMax}
             accessibilityRole="button"
@@ -60,7 +61,7 @@ export default function DailyGoalStep() {
             style={({ pressed }) => [styles.stepBtn, styles.stepPlus, { opacity: atMax ? 0.4 : pressed ? 0.8 : 1 }]}
           >
             <PlusIcon size={20} color="#FFFFFF" />
-          </Pressable>
+          </Tap>
         </View>
         <View style={styles.divider} />
         <Text style={styles.planSummary}>{dailyPlanSummary(dailyMinutes)}</Text>

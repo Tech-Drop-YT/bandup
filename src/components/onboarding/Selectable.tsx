@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
+import { Tap } from "@/components/Tap";
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
 import { borders, colors, fonts, radius } from "@/theme/tokens";
 
 /** Radio circle: outlined when idle, filled dot when selected. */
@@ -42,7 +43,7 @@ export function Selectable({
   children,
 }: SelectableProps) {
   return (
-    <Pressable
+    <Tap
       onPress={onPress}
       accessibilityRole="radio"
       accessibilityState={{ selected, checked: selected }}
@@ -60,7 +61,7 @@ export function Selectable({
       ]}
     >
       {children}
-    </Pressable>
+    </Tap>
   );
 }
 
