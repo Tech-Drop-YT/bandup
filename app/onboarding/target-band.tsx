@@ -73,9 +73,9 @@ export default function TargetBandStep() {
   const setTargetBand = useOnboardingStore((s) => s.setTargetBand);
 
   return (
-    <OnboardingLayout step={2} question="What is your target IELTS band?" onContinue={() => router.push("/onboarding/exam-date")}>
-      {/* Figma: band cards are 350 wide (20pt gutter), wider than the 24pt body padding. */}
-      <View style={{ gap: 14, marginHorizontal: -4 }}>
+    <OnboardingLayout step={2} question="What is your target IELTS band?" onContinue={() => router.push("/onboarding/exam-date")} gutter={20}>
+      {/* Figma 1:1400: 350-wide cards, 18px apart, 34px below the question. */}
+      <View style={{ gap: 18, marginTop: 10 }}>
         {BANDS.map((b) => {
           const isSelected = selected === b.band;
           const label = `Band ${b.band.toFixed(1)}`;
@@ -86,6 +86,9 @@ export default function TargetBandStep() {
               onPress={() => setTargetBand(b.band)}
               accessibilityLabel={`${label}, ${b.tag}: ${b.features.map((f) => f.label).join(", ")}`}
               style={styles.card}
+              cardRadius={20}
+              borderWidth={2}
+              idleBorderColor={colors.surface}
             >
               <View style={styles.photo}>
                 <Image source={b.photo} style={[StyleSheet.absoluteFill, { width: "100%", height: "100%" }]} resizeMode="cover" />
@@ -123,11 +126,11 @@ const TAG_ICON: Record<ChipTone, string> = {
 };
 
 const styles = StyleSheet.create({
-  card: { flexDirection: "row", gap: 12, overflow: "hidden", minHeight: 100, paddingRight: 12 },
-  photo: { width: 89, alignSelf: "stretch", borderTopLeftRadius: 22, borderBottomLeftRadius: 22, backgroundColor: colors.chip, overflow: "hidden" },
-  content: { flex: 1, paddingTop: 14, paddingBottom: 14, gap: 12, justifyContent: "center" },
+  card: { flexDirection: "row", gap: 12, overflow: "hidden", minHeight: 96, paddingRight: 12 },
+  photo: { width: 89, alignSelf: "stretch", backgroundColor: colors.chip, overflow: "hidden", borderWidth: 1, borderColor: colors.track },
+  content: { flex: 1, paddingTop: 14, paddingBottom: 16, gap: 16 },
   topRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
-  titleRow: { flexDirection: "row", alignItems: "center", gap: 8, flexShrink: 1, flexWrap: "wrap" },
-  title: { fontFamily: fonts.heading, fontSize: 20, lineHeight: 26, color: colors.textPrimary },
-  features: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  titleRow: { flexDirection: "row", alignItems: "center", gap: 9, flexShrink: 1, flexWrap: "wrap" },
+  title: { fontFamily: fonts.heading, fontSize: 20, lineHeight: 26, letterSpacing: -0.1, color: colors.inkDeep },
+  features: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
 });

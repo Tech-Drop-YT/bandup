@@ -23,10 +23,12 @@ type Props = {
   onContinue?: () => void;
   /** Wrap the body in a ScrollView (true by default). */
   scroll?: boolean;
+  /** Side padding of the body. Figma uses 24, and 20 on the target band list. */
+  gutter?: number;
 };
 
 /** Shared shell for every onboarding step: progress header, Kilo question, sticky CTA. */
-export function OnboardingLayout({ step, question, children, footer, ctaLabel = "Continue", onContinue, scroll = true }: Props) {
+export function OnboardingLayout({ step, question, children, footer, ctaLabel = "Continue", onContinue, scroll = true, gutter = 24 }: Props) {
   const insets = useSafeAreaInsets();
   const percent = Math.round((step / ONBOARDING_STEPS) * 100);
 
@@ -37,7 +39,12 @@ export function OnboardingLayout({ step, question, children, footer, ctaLabel = 
 
   const body = (
     <>
-      {question ? <KiloQuestion question={question} /> : null}
+      {/* The question row is 342 wide in every Figma frame, even when the body gutter is 20. */}
+      {question ? (
+        <View style={{ marginHorizontal: 24 - gutter }}>
+          <KiloQuestion question={question} />
+        </View>
+      ) : null}
       {children}
     </>
   );
@@ -55,7 +62,7 @@ export function OnboardingLayout({ step, question, children, footer, ctaLabel = 
           hitSlop={8}
           style={styles.back}
         >
-          <ChevronLeft size={20} color={colors.textPrimary} />
+          <ChevronLeft size={20} color={colors.ink} />
         </Pressable>
         <View style={styles.track} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: percent }}>
           <Animated.View
@@ -66,18 +73,19 @@ export function OnboardingLayout({ step, question, children, footer, ctaLabel = 
       </View>
 
       {scroll ? (
-        <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.body} showsVerticalScrollIndicator={false}>
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={[styles.body, { paddingHorizontal: gutter }]} showsVerticalScrollIndicator={false}>
           {body}
         </ScrollView>
       ) : (
-        <View style={[{ flex: 1 }, styles.body]}>{body}</View>
+        <View style={[{ flex: 1 }, styles.body, { paddingHorizontal: gutter }]}>{body}</View>
       )}
 
       {/* Sticky footer with a fade so scrolled content tucks under it */}
-      <View style={[styles.footer, { paddingBottom: insets.bottom + spacing.lg }]}>
+      <View style={[styles.footer, { paddingBottom: Math.max(insets.bottom, 16) }]}>
         <LinearGradient
           pointerEvents="none"
-          colors={["rgba(248,250,252,0)", colors.background]}
+          colors={["rgba(242,245,250,0)", colors.sheet, colors.sheet]}
+          locations={[0, 0.64, 1]}
           style={styles.fade}
         />
         {footer ?? <Button label={ctaLabel} onPress={() => onContinue?.()} testID="onboarding-continue" />}
@@ -104,14 +112,14 @@ export function KiloQuestion({ question }: { question: string }) {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.background },
+  // Figma onboarding frames (1:1303, 1:1400, 1:1628).
+  root: { flex: 1, backgroundColor: colors.sheet },
   header: {
     flexDirection: "row",
     alignItems: "center",
-    gap: spacing.lg,
-    paddingHorizontal: spacing.gutter,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.xxl,
+    gap: 16,
+    paddingHorizontal: 20,
+    paddingBottom: 24,
   },
   back: {
     width: 37,
@@ -120,13 +128,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.surface,
     alignItems: "center",
     justifyContent: "center",
-    borderWidth: 1,
-    borderColor: colors.border,
   },
   track: { flex: 1, height: 8, borderRadius: 99, backgroundColor: colors.track, overflow: "hidden" },
   fill: { height: 8, borderRadius: 99, backgroundColor: colors.primary },
-  percent: { fontFamily: fonts.heading, fontSize: 14, lineHeight: 18, color: colors.textSubtle, minWidth: 38, textAlign: "right" },
-  body: { paddingHorizontal: 24, paddingBottom: 140, gap: 24 },
+  percent: { fontFamily: fonts.heading, fontSize: 14, lineHeight: 18, color: colors.textSubtle, minWidth: 31, textAlign: "right" },
+  body: { paddingBottom: 140, gap: 24 },
   questionRow: { flexDirection: "row", alignItems: "center", gap: 14 },
   bubbleWrap: { flex: 1, flexDirection: "row", alignItems: "center" },
   bubbleTail: {
@@ -144,7 +150,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     paddingVertical: 10,
   },
-  question: { fontFamily: fonts.heading, fontSize: 16, lineHeight: 20, color: colors.textPrimary },
-  footer: { position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: spacing.gutter, paddingTop: spacing.md, gap: spacing.md },
-  fade: { position: "absolute", left: 0, right: 0, top: -48, height: 60 },
+  question: { fontFamily: fonts.heading, fontSize: 16, lineHeight: 18, color: colors.ink },
+  footer: { position: "absolute", left: 0, right: 0, bottom: 0, paddingHorizontal: 20, paddingTop: spacing.md, gap: spacing.md },
+  // Figma: 57px fade above the button.
+  fade: { position: "absolute", left: 0, right: 0, top: -45, height: 57 },
 });

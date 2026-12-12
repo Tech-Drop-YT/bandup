@@ -46,7 +46,7 @@ export default function DailyGoalStep() {
             accessibilityLabel="Decrease daily goal by 5 minutes"
             style={({ pressed }) => [styles.stepBtn, styles.stepMinus, { opacity: atMin ? 0.4 : pressed ? 0.8 : 1 }]}
           >
-            <MinusIcon size={20} color={colors.textPrimary} />
+            <MinusIcon size={20} color={colors.inkDeep} />
           </Pressable>
           <View style={{ alignItems: "center" }} accessibilityLiveRegion="polite">
             <Text style={styles.minutes}>{dailyMinutes} mins</Text>
@@ -66,7 +66,7 @@ export default function DailyGoalStep() {
         <Text style={styles.planSummary}>{dailyPlanSummary(dailyMinutes)}</Text>
       </View>
 
-      <View style={{ gap: 9 }}>
+      <View style={{ gap: 14, marginTop: -10 }}>
         {PRESETS.map((p) => {
           const isSelected = activePreset === p.minutes;
           return (
@@ -77,9 +77,11 @@ export default function DailyGoalStep() {
               onPress={() => setDailyMinutes(p.minutes)}
               accessibilityLabel={`${p.label}, ${p.tag}`}
               style={styles.row}
+              borderWidth={2}
+              idleBorderColor={colors.chip}
             >
               <Text style={styles.rowLabel}>{p.label}</Text>
-              <Text style={[styles.rowTag, isSelected && { color: colors.textPrimary }]}>{p.tag}</Text>
+              <Text style={[styles.rowTag, isSelected && { color: colors.inkDeep }]}>{p.tag}</Text>
             </Selectable>
           );
         })}
@@ -92,18 +94,19 @@ export default function DailyGoalStep() {
   );
 }
 
+/** Figma frame 1:1628. */
 const styles = StyleSheet.create({
-  stepperCard: { backgroundColor: colors.surface, borderRadius: 20, padding: 16, gap: 14, borderWidth: 1, borderColor: colors.border },
+  stepperCard: { backgroundColor: colors.surface, borderRadius: 24, paddingVertical: 22, paddingHorizontal: 20, gap: 18 },
   stepperRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  stepBtn: { width: 52, height: 52, borderRadius: 14, alignItems: "center", justifyContent: "center" },
-  stepMinus: { backgroundColor: colors.chip },
+  stepBtn: { width: 52, height: 52, borderRadius: 16, alignItems: "center", justifyContent: "center" },
+  stepMinus: { backgroundColor: colors.sheet },
   stepPlus: { backgroundColor: colors.primary },
-  minutes: { fontFamily: fonts.headingHeavy, fontSize: 30, lineHeight: 36, color: colors.textPrimary },
-  perDay: { fontFamily: fonts.body, fontSize: 14, lineHeight: 18, color: colors.textMuted },
-  divider: { height: 1, backgroundColor: colors.border },
-  planSummary: { fontFamily: fonts.body, fontSize: 16, lineHeight: 22, color: colors.textBody, textAlign: "center" },
-  row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingVertical: 16, paddingHorizontal: 18 },
-  rowLabel: { fontFamily: fonts.heading, fontSize: 16, lineHeight: 20, color: colors.textPrimary },
-  rowTag: { fontFamily: fonts.body, fontSize: 14, lineHeight: 18, color: colors.textMuted },
-  footnote: { fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: colors.textMuted, textAlign: "center", paddingHorizontal: 8 },
+  minutes: { fontFamily: fonts.heading, fontSize: 28, lineHeight: 34, letterSpacing: -0.28, color: colors.inkDeep },
+  perDay: { fontFamily: fonts.body, fontSize: 14, lineHeight: 17, color: colors.textSecondary, marginTop: 2 },
+  divider: { height: 1, backgroundColor: colors.track },
+  planSummary: { fontFamily: fonts.body, fontSize: 16, lineHeight: 22, letterSpacing: -0.32, color: colors.textBody, textAlign: "center" },
+  row: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", height: 54, paddingLeft: 18, paddingRight: 16 },
+  rowLabel: { fontFamily: fonts.heading, fontSize: 16, lineHeight: 18, color: colors.inkDeep },
+  rowTag: { fontFamily: fonts.body, fontSize: 14, lineHeight: 20, letterSpacing: -0.28, color: colors.textSecondary },
+  footnote: { fontFamily: fonts.body, fontSize: 14, lineHeight: 20, letterSpacing: -0.28, color: colors.textSecondary, textAlign: "center", marginTop: 5 },
 });

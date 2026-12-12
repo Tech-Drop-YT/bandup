@@ -13,6 +13,8 @@ type ModuleOption = {
   Icon: typeof CapIcon;
   subtitle: string;
   photo: number;
+  /** Badge ink: Figma uses #2F3A57 for Study & Uni and #45506D for Work & PR. */
+  ink: string;
 };
 
 const OPTIONS: ModuleOption[] = [
@@ -23,6 +25,7 @@ const OPTIONS: ModuleOption[] = [
     Icon: CapIcon,
     subtitle: "For university admissions, student visas, and medical or engineering registration.",
     photo: require("../../assets/images/onboarding-academic.jpg"),
+    ink: colors.textBody,
   },
   {
     id: "general",
@@ -31,6 +34,7 @@ const OPTIONS: ModuleOption[] = [
     Icon: BriefcaseIcon,
     subtitle: "For Express Entry (Canada), PR migration (Australia/NZ), and work visas.",
     photo: require("../../assets/images/onboarding-general.jpg"),
+    ink: colors.chipInk,
   },
 ];
 
@@ -44,22 +48,33 @@ export default function ModuleStep() {
         {OPTIONS.map((o) => {
           const isSelected = selected === o.id;
           return (
-            <Selectable key={o.id} selected={isSelected} onPress={() => setModule(o.id)} accessibilityLabel={`${o.title}. ${o.subtitle}`} style={styles.card}>
+            <Selectable
+              key={o.id}
+              selected={isSelected}
+              onPress={() => setModule(o.id)}
+              accessibilityLabel={`${o.title}. ${o.subtitle}`}
+              style={styles.card}
+              cardRadius={20}
+              borderWidth={2}
+              idleBorderColor={colors.surface}
+            >
               <View style={styles.photo}>
                 <Image source={o.photo} style={[StyleSheet.absoluteFill, { width: "100%", height: "100%" }]} resizeMode="cover" />
               </View>
               <View style={styles.content}>
                 <View style={styles.topRow}>
                   <View style={styles.badge}>
-                    <View style={styles.badgeIcon}>
-                      <o.Icon size={11} color="#FFFFFF" />
+                    <View style={[styles.badgeIcon, { backgroundColor: o.ink }]}>
+                      <o.Icon size={12} color="#FFFFFF" />
                     </View>
-                    <Text style={styles.badgeText}>{o.badge}</Text>
+                    <Text style={[styles.badgeText, { color: o.ink }]}>{o.badge}</Text>
                   </View>
                   <Radio selected={isSelected} />
                 </View>
-                <Text style={styles.title}>{o.title}</Text>
-                <Text style={styles.subtitle}>{o.subtitle}</Text>
+                <View style={{ gap: 4 }}>
+                  <Text style={styles.title}>{o.title}</Text>
+                  <Text style={styles.subtitle}>{o.subtitle}</Text>
+                </View>
               </View>
             </Selectable>
           );
@@ -76,17 +91,18 @@ export default function ModuleStep() {
   );
 }
 
+/** Figma frame 1:1303. */
 const styles = StyleSheet.create({
   card: { flexDirection: "row", gap: 12, overflow: "hidden", minHeight: 156, paddingRight: 12 },
-  photo: { width: 121, alignSelf: "stretch", borderTopLeftRadius: 22, borderBottomLeftRadius: 22, backgroundColor: colors.chip, overflow: "hidden" },
-  content: { flex: 1, paddingTop: 14, paddingBottom: 16, gap: 4 },
-  topRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginBottom: 10 },
-  badge: { flexDirection: "row", alignItems: "center", gap: 5, backgroundColor: colors.chip, borderRadius: 999, paddingVertical: 2, paddingLeft: 2, paddingRight: 10 },
-  badgeIcon: { width: 20, height: 20, borderRadius: 10, backgroundColor: colors.textBody, alignItems: "center", justifyContent: "center" },
-  badgeText: { fontFamily: fonts.heading, fontSize: 12, color: colors.textBody },
-  title: { fontFamily: fonts.heading, fontSize: 20, lineHeight: 26, color: colors.textPrimary },
-  subtitle: { fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: colors.textMuted },
-  note: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: colors.surface, borderRadius: 12, paddingVertical: 10, paddingHorizontal: 12, borderWidth: 1, borderColor: colors.border },
+  photo: { width: 121, alignSelf: "stretch", backgroundColor: colors.chip, overflow: "hidden" },
+  content: { flex: 1, paddingTop: 14, paddingBottom: 16, gap: 14 },
+  topRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  badge: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: colors.chip, borderRadius: 999, paddingVertical: 2, paddingLeft: 2, paddingRight: 10 },
+  badgeIcon: { width: 20, height: 20, borderRadius: 10, alignItems: "center", justifyContent: "center" },
+  badgeText: { fontFamily: fonts.body, fontSize: 12, lineHeight: 16, letterSpacing: -0.24 },
+  title: { fontFamily: fonts.heading, fontSize: 18, lineHeight: 24, letterSpacing: -0.09, color: colors.inkDeep },
+  subtitle: { fontFamily: fonts.body, fontSize: 14, lineHeight: 20, letterSpacing: -0.28, color: colors.textSecondary },
+  note: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: colors.surface, borderRadius: 12, paddingVertical: 10, paddingLeft: 9, paddingRight: 14 },
   noteIcon: { width: 30, height: 30, borderRadius: 10, backgroundColor: colors.primaryTint, alignItems: "center", justifyContent: "center" },
-  noteText: { flex: 1, fontFamily: fonts.body, fontSize: 12, lineHeight: 16, color: colors.textBody },
+  noteText: { flex: 1, fontFamily: fonts.body, fontSize: 12, lineHeight: 16, letterSpacing: -0.24, color: colors.inkDeep },
 });

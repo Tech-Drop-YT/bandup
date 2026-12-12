@@ -4,7 +4,7 @@ import { borders, colors, fonts, radius } from "@/theme/tokens";
 /** Radio circle: outlined when idle, filled dot when selected. */
 export function Radio({ selected }: { selected: boolean }) {
   return (
-    <View style={[styles.radio, { borderColor: selected ? colors.borderSelected : colors.track }]}>
+    <View style={[styles.radio, { borderColor: selected ? colors.ink : colors.radioIdle }]}>
       {selected ? <View style={styles.radioDot} /> : null}
     </View>
   );
@@ -17,6 +17,12 @@ type SelectableProps = {
   style?: StyleProp<ViewStyle>;
   /** "card" uses the 24px card radius; "pill" makes a fully rounded row. */
   shape?: "card" | "pill";
+  /** Corner radius for "card" (defaults to the 24px card radius). */
+  cardRadius?: number;
+  /** Border when not selected. Figma photo cards have none (white). */
+  idleBorderColor?: string;
+  /** Border width; Figma onboarding cards use 2px. */
+  borderWidth?: number;
   children: React.ReactNode;
 };
 
@@ -24,7 +30,17 @@ type SelectableProps = {
  * White selectable surface. Selected = 1.5px #0F172A border; idle = 1.5px card border,
  * so the layout never shifts when the selection changes.
  */
-export function Selectable({ selected, onPress, accessibilityLabel, style, shape = "card", children }: SelectableProps) {
+export function Selectable({
+  selected,
+  onPress,
+  accessibilityLabel,
+  style,
+  shape = "card",
+  cardRadius = radius.card,
+  idleBorderColor = colors.border,
+  borderWidth = borders.selected,
+  children,
+}: SelectableProps) {
   return (
     <Pressable
       onPress={onPress}
@@ -34,8 +50,9 @@ export function Selectable({ selected, onPress, accessibilityLabel, style, shape
       style={({ pressed }) => [
         styles.surface,
         {
-          borderRadius: shape === "pill" ? radius.pill : radius.card,
-          borderColor: selected ? colors.borderSelected : colors.border,
+          borderRadius: shape === "pill" ? radius.pill : cardRadius,
+          borderWidth,
+          borderColor: selected ? colors.ink : idleBorderColor,
           opacity: pressed ? 0.92 : 1,
           transform: [{ scale: pressed ? 0.99 : 1 }],
         },
@@ -63,9 +80,25 @@ export const CHIP_TONES: Record<ChipTone, { bg: string; fg: string }> = {
 export function Pill({ label, tone, icon, size = "sm" }: { label: string; tone: ChipTone; icon?: React.ReactNode; size?: "sm" | "md" }) {
   const t = CHIP_TONES[tone];
   return (
-    <View style={[styles.pill, { backgroundColor: t.bg, paddingVertical: size === "md" ? 6 : 3, paddingHorizontal: size === "md" ? 12 : 9 }]}>
+    <View
+      style={[
+        styles.pill,
+        // Figma badge: 24px tall, 4/11/4/9 padding.
+        { backgroundColor: t.bg, paddingVertical: size === "md" ? 6 : 4, paddingLeft: size === "md" ? 12 : 9, paddingRight: size === "md" ? 12 : 11 },
+      ]}
+    >
       {icon}
-      <Text style={{ fontFamily: size === "md" ? fonts.heading : fonts.body, fontSize: size === "md" ? 16 : 12, lineHeight: size === "md" ? 18 : 16, color: t.fg }}>{label}</Text>
+      <Text
+        style={{
+          fontFamily: size === "md" ? fonts.heading : fonts.body,
+          fontSize: size === "md" ? 16 : 12,
+          lineHeight: size === "md" ? 18 : 16,
+          letterSpacing: size === "md" ? 0 : -0.24,
+          color: t.fg,
+        }}
+      >
+        {label}
+      </Text>
     </View>
   );
 }
@@ -83,12 +116,12 @@ export function FeatureChip({ label, icon }: { label: string; icon: React.ReactN
 const styles = StyleSheet.create({
   surface: { backgroundColor: colors.surface, borderWidth: borders.selected },
   radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 2, alignItems: "center", justifyContent: "center" },
-  radioDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: colors.borderSelected },
+  radioDot: { width: 13, height: 13, borderRadius: 6.5, backgroundColor: colors.ink },
   pill: { flexDirection: "row", alignItems: "center", gap: 4, borderRadius: radius.pill, alignSelf: "flex-start" },
   feature: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 5,
+    gap: 4,
     backgroundColor: colors.chip,
     borderRadius: radius.pill,
     paddingVertical: 2,
@@ -96,5 +129,5 @@ const styles = StyleSheet.create({
     paddingRight: 10,
   },
   featureIcon: { width: 20, height: 20, borderRadius: 10, backgroundColor: colors.textBody, alignItems: "center", justifyContent: "center" },
-  featureText: { fontFamily: fonts.heading, fontSize: 12, color: colors.textBody },
+  featureText: { fontFamily: fonts.headingMedium, fontSize: 12, letterSpacing: -0.24, color: colors.textBody },
 });
