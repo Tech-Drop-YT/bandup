@@ -6,6 +6,7 @@ import { SvgXml } from "react-native-svg";
 import { Button } from "@/components/Button";
 import { ScoringHero, ScoringHeading } from "@/components/diagnostic/ScoringHero";
 import { scoreDiagnostic } from "@/lib/scoring";
+import { useAuthStore } from "@/store/useAuthStore";
 import { useDiagnosticStore } from "@/store/useDiagnosticStore";
 import { useOnboardingStore } from "@/store/useOnboardingStore";
 import { colors, fonts } from "@/theme/tokens";
@@ -32,7 +33,9 @@ export default function ResultRoute() {
   // Normally set by the scoring screen; recompute (without writing state) on a direct visit.
   const scores = storedScores ?? scoreDiagnostic({ ...useDiagnosticStore.getState(), allowSimulatedSpeaking: __DEV__ });
   const overall = scores.overall;
-  const toPlan = () => router.push("/paywall");
+  const isSignedIn = useAuthStore((s) => s.session != null);
+  // The BandUp Pro paywall comes after sign-up now (src/lib/afterAuth.ts), not here.
+  const toPlan = () => (isSignedIn ? router.replace("/home") : router.push("/(auth)/signup"));
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>

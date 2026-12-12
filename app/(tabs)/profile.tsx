@@ -8,6 +8,7 @@ import { Button } from "@/components/Button";
 import { HOME_ICONS, PRACTICE_ICONS } from "@/components/tabs/tabIcons";
 import { deleteAccount } from "@/lib/backend";
 import { useProAccess } from "@/lib/revenuecat";
+import { PAYWALL_ENABLED } from "@/config/flags";
 import { useAuthStore } from "@/store/useAuthStore";
 import { daysUntil, formatExamDate, useOnboardingStore } from "@/store/useOnboardingStore";
 import { colors, fonts } from "@/theme/tokens";
@@ -134,8 +135,8 @@ export default function ProfileTab() {
         <Text style={styles.section}>Account</Text>
         <Card padded={false}>
           <Row label="Notifications" value="Phone settings" onPress={() => void Linking.openSettings()} />
-          <Row label="Manage subscription" value="Google Play" onPress={() => void Linking.openURL(SUBSCRIPTIONS_URL)} last={status === "expired"} />
-          {status === "expired" ? null : <Row label="See plans" value="BandUp Pro" onPress={() => router.push("/paywall")} last />}
+          <Row label="Manage subscription" value="Google Play" onPress={() => void Linking.openURL(SUBSCRIPTIONS_URL)} last={status === "expired" || !PAYWALL_ENABLED} />
+          {status === "expired" || !PAYWALL_ENABLED ? null : <Row label="See plans" value="BandUp Pro" onPress={() => router.push("/paywall")} last />}
         </Card>
 
         <View style={{ gap: 12, marginTop: 4 }}>

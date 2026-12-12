@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { Alert, Image, Pressable, ScrollView, Text, View, useWindowDimensions } from "react-native";
-import { router } from "expo-router";
+import { Redirect, router } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Button } from "@/components/Button";
 import { BoltIcon, CloseIcon, MicIcon, StarsIcon, TestsIcon } from "@/components/icons";
 import { PAYWALL_FEATURES, PLANS, type Plan, type PlanId } from "@/content/paywall";
+import { PAYWALL_ENABLED } from "@/config/flags";
 import { purchasePlan, restorePurchases, setDevAccess, useProAccess } from "@/lib/revenuecat";
 import { useAuthStore } from "@/store/useAuthStore";
 import { useOnboardingStore } from "@/store/useOnboardingStore";
@@ -69,8 +70,15 @@ function PlanCard({ plan, selected, onPress }: { plan: Plan; selected: boolean; 
   );
 }
 
-/** BandUp Pro paywall (Figma 1:2155). */
+/** While the paywall is paused (PAYWALL_ENABLED = false) this route sends people on instead. */
 export default function PaywallRoute() {
+  const isSignedIn = useAuthStore((s) => s.session != null);
+  if (!PAYWALL_ENABLED) return <Redirect href={isSignedIn ? "/home" : "/(auth)/signup"} />;
+  return <PaywallScreen />;
+}
+
+/** BandUp Pro paywall (Figma 1:2155). */
+function PaywallScreen() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const heroHeight = width * HERO_ASPECT;

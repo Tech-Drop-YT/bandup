@@ -20,6 +20,7 @@ import Constants, { ExecutionEnvironment } from "expo-constants";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { create } from "zustand";
 import type { CustomerInfo, PurchasesPackage } from "react-native-purchases";
+import { PAYWALL_ENABLED } from "@/config/flags";
 import type { PlanId } from "@/content/paywall";
 import { useAuthStore, type Profile } from "@/store/useAuthStore";
 
@@ -59,6 +60,8 @@ export const useEntitlementStore = create<EntitlementState>(() => ({
 
 /** True when the main tabs should open. */
 export function hasProAccess(s: EntitlementState = useEntitlementStore.getState()): boolean {
+  // Paywall paused: everyone is unlocked.
+  if (!PAYWALL_ENABLED) return true;
   if (__DEV__ && s.devAccess !== "auto") return s.devAccess === "pro";
   return s.status === "trial" || s.status === "pro";
 }
@@ -137,6 +140,12 @@ async function syncAppUser(userId: string | null) {
 
 /** Re-reads the entitlement from RevenueCat, or from the Supabase profile when RevenueCat can't run. */
 export async function refreshEntitlement(): Promise<void> {
+  if (!PAYWALL_ENABLED) {
+    // Paywall paused: don't touch RevenueCat at all, just report the plan saved on the profile.
+    const profile = useAuthStore.getState().profile;
+    useEntitlementStore.setState({ ...fromProfile(profile), source: profile ? "supabase" : "none", ready: true });
+    return;
+  }
   const userId = useAuthStore.getState().user?.id ?? null;
   try {
     const Purchases = await sdk();
@@ -197,6 +206,8 @@ async function findPackage(plan: PlanId): Promise<PurchasesPackage | null> {
 
 /** Buys the plan picked on the paywall. The 3-month plan carries the 3-day free trial. */
 export async function purchasePlan(plan: PlanId): Promise<PurchaseResult> {
+  // Paywall paused: never open the store purchase sheet.
+  if (!PAYWALL_ENABLED) return { ok: true };
   if (!isRevenueCatAvailable()) {
     return {
       ok: false,

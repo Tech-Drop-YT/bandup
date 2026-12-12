@@ -1,10 +1,10 @@
 import { useState } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
-import { router } from "expo-router";
 import { SvgXml } from "react-native-svg";
 import { Button } from "@/components/Button";
 import { OnboardingLayout } from "@/components/onboarding/OnboardingLayout";
 import { BELL_SVG, KILO_BUST_SVG } from "@/components/onboarding/notificationArt";
+import { goAfterRemindersStep } from "@/lib/afterAuth";
 import { useOnboardingStore } from "@/store/useOnboardingStore";
 import { colors, fonts } from "@/theme/tokens";
 
@@ -46,12 +46,12 @@ export default function NotificationsStep() {
     const granted = await requestNotificationPermission();
     setNotificationsEnabled(granted);
     setBusy(false);
-    router.replace("/home");
+    void goAfterRemindersStep();
   };
 
   const skip = () => {
     setNotificationsEnabled(false);
-    router.replace("/home");
+    void goAfterRemindersStep();
   };
 
   return (
