@@ -1,0 +1,214 @@
+/**
+ * Loading full tests (sample or public.tests_bank) and strict grading for Listening/Reading.
+ */
+import { useEffect, useState } from "react";
+import { getSupabase } from "@/lib/supabase";
+import type { Module } from "@/lib/dashboard";
+import { TFNG_CHOICES, isSampleId, sampleTest, type FullTest, type QuestionKind, type TestQuestion, type WritingTaskType } from "@/content/practiceTests";
+
+const DEFAULT_LIMIT: Record<Module, number> = { listening: 8 * 60, reading: 20 * 60, writing: 40 * 60, speaking: 14 * 60 };
+
+function str(v: unknown): string {
+  return typeof v === "string" ? v : v == null ? "" : String(v);
+}
+
+/** Turns one tests_bank row into a FullTest. questions_json items may be strings or objects. */
+export function testFromRow(row: Record<string, unknown>): FullTest {
+  const module = (["listening", "reading", "writing", "speaking"].includes(str(row.module)) ? row.module : "reading") as Module;
+  const rawQs = Array.isArray(row.questions_json) ? (row.questions_json as unknown[]) : [];
+  const answers = Array.isArray(row.answers_json) ? (row.answers_json as unknown[]) : [];
+  const explanations = Array.isArray(row.explanations_json) ? (row.explanations_json as unknown[]) : [];
+  const tags = Array.isArray(row.skill_tags) ? (row.skill_tags as string[]) : [];
+  const text = str(row.passage_or_prompt);
+
+  const questions: TestQuestion[] = rawQs.map((q, i) => {
+    const o = (q && typeof q === "object" ? q : { prompt: q }) as Record<string, unknown>;
+    const options = Array.isArray(o.options) ? (o.options as unknown[]).map(str) : undefined;
+    const rawAnswer = o.answer ?? answers[i];
+    const answerList = Array.isArray(rawAnswer) ? rawAnswer.map(str) : [str(rawAnswer)];
+    let answer = answerList[0] ?? "";
+    // An MCQ key may be an index or a letter (A-D).
+    if (options && /^\d+$/.test(answer) && options[Number(answer)]) answer = options[Number(answer)];
+    if (options && /^[A-Ha-h]$/.test(answer)) answer = options[answer.toUpperCase().charCodeAt(0) - 65] ?? answer;
+    const typeRaw = str(o.type ?? o.kind).toLowerCase();
+    let kind: QuestionKind = options?.length ? "mcq" : "gap";
+    if (/tfng|true|ynng|yes/.test(typeRaw) || TFNG_CHOICES.some((c) => c.toLowerCase() === answer.toLowerCase())) kind = "tfng";
+    if (kind === "tfng") answer = TFNG_CHOICES.find((c) => c.toLowerCase() === answer.toLowerCase()) ?? answer;
+    return {
+      id: str(o.id) || `q${i + 1}`,
+      kind,
+      prompt: str(o.question ?? o.prompt ?? o.statement ?? o.text),
+      options: kind === "mcq" ? options : undefined,
+      answer,
+      accepted: answerList,
+      wordLimit: str(o.word_limit ?? o.wordLimit) || undefined,
+      skill_tag: str(o.skill_tag) || tags[0] || `${module}_general`,
+      explanation: str(o.explanation ?? explanations[i]) || undefined,
+    };
+  });
+
+  const taskType = str(row.task_type) as WritingTaskType;
+  return {
+    id: str(row.id),
+    module,
+    title: str(row.title) || "Practice test",
+    difficulty: (["easy", "medium", "hard"].includes(str(row.difficulty)) ? row.difficulty : "medium") as FullTest["difficulty"],
+    test_type: (["academic", "general", "both"].includes(str(row.test_type)) ? row.test_type : "academic") as FullTest["test_type"],
+    questionCount: questions.length,
+    skill_tags: tags,
+    timeLimitSeconds: Number(row.time_limit_seconds) > 0 ? Number(row.time_limit_seconds) : DEFAULT_LIMIT[module],
+    passageTitle: module === "reading" ? str(row.title) : undefined,
+    passage: module === "reading" ? text.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean) : undefined,
+    transcript: module === "listening" ? text || undefined : undefined,
+    audioUrl: str(row.audio_url) || null,
+    audioSeconds: 60,
+    questions,
+    taskType: module === "writing" ? (["task1_academic", "task1_general", "task2"].includes(taskType) ? taskType : "task2") : undefined,
+    prompt: module === "writing" ? text : undefined,
+    imageUrl: str(row.image_url) || null,
+    minWords: module === "writing" ? (taskType === "task2" ? 250 : 150) : undefined,
+    speaking: module === "speaking" ? speakingFromRow(text, rawQs) : undefined,
+  };
+}
+
+function speakingFromRow(text: string, rawQs: unknown[]): FullTest["speaking"] {
+  const qs = rawQs.map((q) => (q && typeof q === "object" ? str((q as Record<string, unknown>).question ?? (q as Record<string, unknown>).prompt) : str(q)));
+  const lines = text.split("\n").map((l) => l.replace(/^[-•*]\s*/, "").trim()).filter(Boolean);
+  return {
+    part1: qs.slice(0, 3).length ? qs.slice(0, 3) : ["Tell me about where you live.", "What do you do in your free time?", "Do you like reading? Why?"],
+    cueCard: { topic: lines[0] ?? "Describe a person who has influenced you.", points: lines.slice(1, 5).length ? lines.slice(1, 5) : ["who the person is", "how you know them", "what they did", "and explain why they influenced you"] },
+    part3: qs.slice(3).length ? qs.slice(3) : ["Why do some people become role models?", "Do celebrities have a responsibility to behave well?", "How do role models differ between generations?"],
+  };
+}
+
+export async function loadFullTest(id: string): Promise<FullTest | null> {
+  const sample = sampleTest(id);
+  if (sample) return sample;
+  const sb = getSupabase();
+  if (!sb || isSampleId(id)) return null;
+  const { data, error } = await sb.from("tests_bank").select("*").eq("id", id).maybeSingle();
+  if (error) console.warn("[tests] load failed", error.message);
+  return data ? testFromRow(data) : null;
+}
+
+/** Loads one test for a screen. `test` stays undefined while loading, null when missing. */
+export function useFullTest(id: string | undefined) {
+  const [test, setTest] = useState<FullTest | null | undefined>(() => (id ? (sampleTest(id) ?? undefined) : null));
+  useEffect(() => {
+    let live = true;
+    if (!id) {
+      setTest(null);
+      return;
+    }
+    if (sampleTest(id)) return;
+    loadFullTest(id)
+      .then((t) => live && setTest(t))
+      .catch(() => live && setTest(null));
+    return () => {
+      live = false;
+    };
+  }, [id]);
+  return test;
+}
+
+// ---------------------------------------------------------------------------
+// Grading
+// ---------------------------------------------------------------------------
+
+/** Lowercase, trim, drop punctuation at the ends and repeated spaces. "4.15" and "4:15" match. */
+export function normalizeAnswer(s: string): string {
+  return s
+    .toLowerCase()
+    .replace(/[’']/g, "'")
+    .replace(/(\d)[.:](\d)/g, "$1:$2")
+    .replace(/^[\s.,;!?"()]+|[\s.,;!?"()]+$/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+export function isCorrect(q: TestQuestion, given: string | null | undefined): boolean {
+  if (!given || !given.trim()) return false;
+  const g = normalizeAnswer(given);
+  const keys = [q.answer, ...(q.accepted ?? [])].map(normalizeAnswer).filter(Boolean);
+  return keys.includes(g);
+}
+
+export type ReviewItem = {
+  id: string;
+  prompt: string;
+  kind: QuestionKind;
+  given: string;
+  correct: string;
+  isCorrect: boolean;
+  skill_tag: string;
+  explanation?: string;
+};
+
+export type ObjectiveResult = {
+  correct: number;
+  total: number;
+  accuracy: number;
+  band: number;
+  review: ReviewItem[];
+  /** Per skill tag: attempts and mistakes. */
+  bySkill: Record<string, { attempts: number; mistakes: number }>;
+};
+
+// IELTS raw-score conversion (out of 40). Raw scores are scaled to 40 first.
+const LISTENING_TABLE: [number, number][] = [[39, 9], [37, 8.5], [35, 8], [32, 7.5], [30, 7], [26, 6.5], [23, 6], [18, 5.5], [16, 5], [13, 4.5], [10, 4], [8, 3.5], [6, 3], [4, 2.5], [2, 2], [1, 1]];
+const READING_TABLE: [number, number][] = [[39, 9], [37, 8.5], [35, 8], [33, 7.5], [30, 7], [27, 6.5], [23, 6], [19, 5.5], [15, 5], [13, 4.5], [10, 4], [8, 3.5], [6, 3], [4, 2.5], [2, 2], [1, 1]];
+
+export function bandFromRaw(module: "listening" | "reading", correct: number, total: number): number {
+  if (correct <= 0 || total <= 0) return 0;
+  const raw40 = Math.round((correct / total) * 40);
+  const table = module === "listening" ? LISTENING_TABLE : READING_TABLE;
+  for (const [min, band] of table) if (raw40 >= min) return band;
+  return 0;
+}
+
+export function gradeObjective(test: FullTest, answers: Record<string, string>): ObjectiveResult {
+  const review: ReviewItem[] = test.questions.map((q) => {
+    const given = (answers[q.id] ?? "").trim();
+    return { id: q.id, prompt: q.prompt, kind: q.kind, given, correct: q.answer, isCorrect: isCorrect(q, given), skill_tag: q.skill_tag, explanation: q.explanation };
+  });
+  const correct = review.filter((r) => r.isCorrect).length;
+  const total = review.length;
+  const bySkill: ObjectiveResult["bySkill"] = {};
+  for (const r of review) {
+    const s = (bySkill[r.skill_tag] ??= { attempts: 0, mistakes: 0 });
+    s.attempts += 1;
+    if (!r.isCorrect) s.mistakes += 1;
+  }
+  const module = test.module === "listening" ? "listening" : "reading";
+  return { correct, total, accuracy: total ? Math.round((correct / total) * 100) : 0, band: bandFromRaw(module, correct, total), review, bySkill };
+}
+
+// ---------------------------------------------------------------------------
+// Writing anti-gaming pre-check (runs on the phone before any AI call)
+// ---------------------------------------------------------------------------
+
+export function countWords(text: string): number {
+  return (text.trim().match(/[A-Za-z0-9’'-]+/g) ?? []).length;
+}
+
+/**
+ * Under 15 unique words, or text that isn't real English sentences, scores 0.0 without the AI.
+ * Gibberish signs: few real-looking words, one word repeated over and over, or no sentences.
+ */
+export function writingPrecheck(text: string): { ok: true } | { ok: false; reason: "too_few_unique_words" | "gibberish"; message: string } {
+  const words = (text.toLowerCase().match(/[a-z’'-]+/g) ?? []).map((w) => w.replace(/^['-]+|['-]+$/g, "")).filter(Boolean);
+  const unique = new Set(words);
+  if (unique.size < 15) {
+    return { ok: false, reason: "too_few_unique_words", message: "Your answer has fewer than 15 different words, so it can't be scored. Write full sentences that answer the task." };
+  }
+  const wordLike = words.filter((w) => w.length <= 20 && /[aeiouy]/.test(w) && !/(.)\1\1/.test(w) && !/[bcdfghjklmnpqrstvwxz]{5,}/.test(w));
+  const counts = new Map<string, number>();
+  for (const w of words) counts.set(w, (counts.get(w) ?? 0) + 1);
+  const top = Math.max(...counts.values());
+  const common = ["the", "a", "an", "and", "is", "are", "to", "of", "in", "that", "it", "for", "this", "i", "people", "be", "on", "with", "as", "can", "not"];
+  const commonHits = words.filter((w) => common.includes(w)).length;
+  if (wordLike.length / words.length < 0.7 || top / words.length > 0.35 || commonHits / words.length < 0.08) {
+    return { ok: false, reason: "gibberish", message: "This doesn't read as real English sentences, so it scored 0.0. Write your own answer to the task in full sentences." };
+  }
+  return { ok: true };
+}

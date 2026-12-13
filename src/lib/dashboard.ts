@@ -22,7 +22,7 @@ export type PracticeTest = {
   questionCount: number;
   skill_tags: string[];
 };
-export type RoadmapTask = { title: string; module: Module; minutes: number };
+export type RoadmapTask = { title: string; module: Module; minutes: number; testId?: string };
 
 type DashboardData = {
   attempts: Attempt[];
@@ -52,7 +52,8 @@ function toTask(raw: unknown): RoadmapTask | null {
   const title = (r.title ?? r.name ?? r.label) as string | undefined;
   if (!title) return null;
   const minutes = Number(r.minutes ?? r.duration_minutes ?? r.duration ?? 5);
-  return { title, module: asModule(r.module ?? r.skill), minutes: Number.isFinite(minutes) ? minutes : 5 };
+  const testId = (r.test_id ?? r.testId) as string | undefined;
+  return { title, module: asModule(r.module ?? r.skill), minutes: Number.isFinite(minutes) ? minutes : 5, testId: testId || undefined };
 }
 
 async function loadDashboard(userId: string): Promise<DashboardData> {
@@ -65,6 +66,8 @@ async function loadDashboard(userId: string): Promise<DashboardData> {
       .eq("user_id", userId)
       .eq("is_valid_attempt", true)
       .gt("overall_band", 0)
+      // Full Mock rows (module 'mock') hold a combined band, not a skill band.
+      .in("module", MODULES)
       .order("created_at", { ascending: true })
       .limit(1000),
     sb

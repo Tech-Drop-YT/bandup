@@ -59,6 +59,10 @@ export default function RootLayout() {
         <Stack.Screen name="onboarding" options={{ animation: "slide_from_right" }} />
         <Stack.Screen name="diagnostic" options={{ animation: "slide_from_right", gestureEnabled: false }} />
         <Stack.Screen name="paywall" options={{ animation: "slide_from_bottom" }} />
+        <Stack.Screen name="practice/all-tests" options={{ animation: "slide_from_right" }} />
+        <Stack.Screen name="practice/vault" options={{ animation: "slide_from_right" }} />
+        <Stack.Screen name="test" options={{ animation: "slide_from_right", gestureEnabled: false }} />
+        <Stack.Screen name="mock-exam" options={{ animation: "slide_from_bottom", gestureEnabled: false }} />
       </Stack>
     </SafeAreaProvider>
   );

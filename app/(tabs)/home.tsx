@@ -14,6 +14,9 @@ import { HOME_ICONS } from "@/components/tabs/tabIcons";
 import { icon, type PathIcon } from "@/components/tabs/pathIcons";
 import { humanizeTag, useDashboard, type Module, type RoadmapTask, type Weakness } from "@/lib/dashboard";
 import { useAuthStore } from "@/store/useAuthStore";
+import { todayKey, useRoadmapStore } from "@/store/useRoadmapStore";
+import { openTest } from "@/components/test/TestRow";
+import { firstSample } from "@/content/practiceTests";
 import { useDiagnosticStore } from "@/store/useDiagnosticStore";
 import { daysUntil, useOnboardingStore } from "@/store/useOnboardingStore";
 import { colors, fonts } from "@/theme/tokens";
@@ -28,9 +31,9 @@ const SKILL_BADGES: { module: Module; color: string }[] = [
 
 /** Used until today's daily roadmap exists in Supabase. */
 const DEFAULT_TASKS: RoadmapTask[] = [
-  { title: "T/F/Not Given drill", module: "reading", minutes: 5 },
-  { title: "Riverside Wing tour", module: "listening", minutes: 10 },
-  { title: "Part 2: Cue card", module: "speaking", minutes: 10 },
+  { title: "T/F/Not Given drill", module: "reading", minutes: 5, testId: "sample-reading-microclimates" },
+  { title: "Riverside Wing tour", module: "listening", minutes: 10, testId: "sample-listening-riverside" },
+  { title: "Part 2: Cue card", module: "speaking", minutes: 10, testId: "sample-speaking-journeys" },
 ];
 
 const GOLD = "#F5B700";
@@ -62,6 +65,7 @@ export default function HomeTab() {
   const local = useOnboardingStore();
   const localScores = useDiagnosticStore((s) => s.scores);
   const { roadmap, roadmapDone, weaknesses, attempts, loading, reload } = useDashboard();
+  const doneToday = useRoadmapStore((s) => s.done[todayKey()]);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const [pathTop, setPathTop] = useState(0);
   const [open, setOpen] = useState<number | null>(null);
@@ -77,7 +81,8 @@ export default function HomeTab() {
 
   // Node states: everything before the first unfinished step is done, that step is active, the rest locked.
   const nodes = useMemo<PathNode[]>(() => {
-    const doneFlags = [checkDone, ...tasks.map((_, i) => checkDone && i < roadmapDone), false];
+    // A task is done when Supabase's completed_count covers it or it was finished on this phone today.
+    const doneFlags = [checkDone, ...tasks.map((_, i) => checkDone && (i < roadmapDone || (doneToday ?? []).includes(i))), false];
     const activeIndex = doneFlags.indexOf(false);
     const stateAt = (i: number): NodeState => (doneFlags[i] ? "done" : i === activeIndex ? "active" : "locked");
     return [
@@ -85,7 +90,7 @@ export default function HomeTab() {
       ...tasks.map((task, i) => ({ kind: "task" as const, state: stateAt(i + 1), task })),
       { kind: "trophy", state: stateAt(tasks.length + 1) },
     ];
-  }, [checkDone, roadmapDone, tasks]);
+  }, [checkDone, roadmapDone, tasks, doneToday]);
 
   const sx = (x: number) => (x * width) / 390;
   const centers = nodes.map((_, i) =>
@@ -236,6 +241,7 @@ export default function HomeTab() {
               <Pressable style={StyleSheet.absoluteFill} onPress={() => setOpen(null)} accessibilityLabel="Close" />
               <Popover
                 node={nodes[open]}
+                taskIndex={open - 1}
                 x={centers[open].x}
                 top={centers[open].y + (open === 0 ? 56 + 30 : NODE / 2 + 12)}
                 width={width}
@@ -333,7 +339,7 @@ function RoundNode({ node }: { node: Exclude<PathNode, { kind: "check" }> }) {
 }
 
 /** Floating card under a tapped node, with an upward caret pointing at it. */
-function Popover({ node, x, top, width, onClose }: { node: PathNode; x: number; top: number; width: number; onClose: () => void }) {
+function Popover({ node, taskIndex, x, top, width, onClose }: { node: PathNode; taskIndex: number; x: number; top: number; width: number; onClose: () => void }) {
   const locked = node.state === "locked";
   let title: string, sub: string, go: () => void;
   if (node.kind === "check") {
@@ -343,7 +349,9 @@ function Popover({ node, x, top, width, onClose }: { node: PathNode; x: number; 
   } else if (node.kind === "task") {
     title = node.task.title;
     sub = `${MODULE_LABEL[node.task.module]} · ${node.task.minutes} min`;
-    go = () => router.navigate({ pathname: "/practice", params: { module: node.task.module } });
+    const task = node.task;
+    // Opens the task's own test; finishing it marks this node done on the path.
+    go = () => openTest(task.module, task.testId ?? firstSample(task.module).id, taskIndex);
   } else {
     title = "Your band report";
     sub = locked ? "Unlocks after stage 1" : "See how far you've come";

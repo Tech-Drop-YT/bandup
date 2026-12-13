@@ -1,11 +1,13 @@
 import { useMemo, useState } from "react";
 import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, type ImageSourcePropType } from "react-native";
+import { router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SvgXml } from "react-native-svg";
 import { CoverImage } from "@/components/CoverImage";
 import { PRACTICE_ICONS } from "@/components/tabs/tabIcons";
-import { humanizeTag, useDashboard, type Module, type PracticeTest } from "@/lib/dashboard";
+import { MODULE_LABEL, TestRow, withSamples } from "@/components/test/TestRow";
+import { humanizeTag, useDashboard, type Module } from "@/lib/dashboard";
 import { useAuthStore } from "@/store/useAuthStore";
 import { colors, fonts } from "@/theme/tokens";
 
@@ -17,27 +19,6 @@ const FILTERS: { key: Filter; label: string }[] = [
   { key: "weak", label: "Weak Spots" },
 ];
 
-const MODULE_LABEL: Record<Module, string> = { listening: "Listening", reading: "Reading", writing: "Writing", speaking: "Speaking" };
-const ROW_TILE: Record<Module, { bg: string; icon: string }> = {
-  reading: { bg: "#D1FAE5", icon: PRACTICE_ICONS.rowBook },
-  listening: { bg: "#E0ECFF", icon: PRACTICE_ICONS.rowHead },
-  writing: { bg: "#FEF3C7", icon: PRACTICE_ICONS.rowPen },
-  speaking: { bg: "#EDE9FE", icon: PRACTICE_ICONS.rowMic },
-};
-const DIFFICULTY: Record<PracticeTest["difficulty"], { label: string; bg: string; fg: string }> = {
-  easy: { label: "Easy", bg: "#D1FAE5", fg: "#047857" },
-  medium: { label: "Medium", bg: "#BAE6FD", fg: "#075985" },
-  hard: { label: "Hard", bg: "#FAD5A8", fg: "#0C0500" },
-};
-
-/** Shown while tests_bank has no published rows (same items as the Figma frame). */
-const SAMPLE_TESTS: PracticeTest[] = [
-  { id: "s1", module: "reading", title: "Urban Microclimates", difficulty: "medium", test_type: "academic", questionCount: 5, skill_tags: [] },
-  { id: "s2", module: "reading", title: "Autonomous Ocean Gliders", difficulty: "hard", test_type: "academic", questionCount: 4, skill_tags: [] },
-  { id: "s3", module: "reading", title: "City Library Membership", difficulty: "easy", test_type: "general", questionCount: 3, skill_tags: [] },
-  { id: "s4", module: "listening", title: "Riverside Wing Tour", difficulty: "medium", test_type: "academic", questionCount: 4, skill_tags: [] },
-];
-
 /** Figma Practice Hub (1:2389). */
 export default function PracticeTab() {
   const insets = useSafeAreaInsets();
@@ -46,7 +27,7 @@ export default function PracticeTab() {
   const [filter, setFilter] = useState<Filter>("all");
 
   const credits = profile?.speaking_credits ?? 0;
-  const tests = dbTests.length ? dbTests : SAMPLE_TESTS;
+  const tests = useMemo(() => withSamples(dbTests), [dbTests]);
   const count = (m: Module) => tests.filter((t) => t.module === m).length;
 
   const visible = useMemo(() => {
@@ -104,7 +85,7 @@ export default function PracticeTab() {
         refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} tintColor={colors.primary} />}
       >
         {/* Full Timed Mock Exam */}
-        <View style={styles.mock}>
+        <Pressable style={styles.mock} onPress={() => router.push("/mock-exam/session")} accessibilityRole="button" accessibilityLabel="Full Timed Mock Exam. All 4 skills timed with a combined band report.">
           <View style={styles.mockTop}>
             <Image source={require("../../assets/images/practice-hero-student.jpg")} style={styles.mockPhoto} resizeMode="cover" />
             <View style={{ flex: 1, gap: 4 }}>
@@ -125,13 +106,19 @@ export default function PracticeTab() {
               </View>
             ))}
           </View>
-        </View>
+        </Pressable>
 
         <Text style={styles.section}>Practice by skill</Text>
 
         <View style={styles.grid}>
           {skills.map((s) => (
-            <View key={s.module} style={styles.skillCard}>
+            <Pressable
+              key={s.module}
+              style={styles.skillCard}
+              onPress={() => router.push({ pathname: "/practice/all-tests", params: { module: s.module } })}
+              accessibilityRole="button"
+              accessibilityLabel={`${MODULE_LABEL[s.module]}: ${s.sub}`}
+            >
               <View style={{ height: s.photoHeight, overflow: "hidden" }}>
                 <CoverImage source={s.photo} />
               </View>
@@ -144,48 +131,30 @@ export default function PracticeTab() {
                 </View>
                 <Text style={styles.small}>{s.sub}</Text>
               </View>
-            </View>
+            </Pressable>
           ))}
         </View>
 
         <View style={styles.pair}>
-          <View style={styles.mini}>
+          <Pressable style={styles.mini} onPress={() => router.push("/practice/vault")} accessibilityRole="button" accessibilityLabel={`Mistake Vault. ${vaultCount} flagged.`}>
             <Text style={styles.miniTitle}>Mistake Vault</Text>
             <Text style={styles.small}>{vaultCount} flagged · Vocab cards</Text>
-          </View>
-          <View style={styles.mini}>
+          </Pressable>
+          <Pressable style={styles.mini} onPress={() => router.push({ pathname: "/practice/all-tests", params: { filter } })} accessibilityRole="button" accessibilityLabel={`Browse all ${tests.length} drills`}>
             <Text style={styles.miniTitle}>Practice Tests</Text>
             <Text style={[styles.small, { color: colors.primary }]}>Browse all {plural(tests.length, "drill")} ›</Text>
-          </View>
+          </Pressable>
         </View>
 
         <Text style={styles.section}>Recommended for you</Text>
 
         <View style={{ gap: 12 }}>
-          {visible.map((t) => (
-            <View key={t.id} style={styles.testRow} accessible accessibilityLabel={`${t.title}. ${DIFFICULTY[t.difficulty].label}. ${MODULE_LABEL[t.module]}, ${t.questionCount} questions`}>
-              <View style={[styles.tile, { backgroundColor: ROW_TILE[t.module].bg }]}>
-                <SvgXml xml={ROW_TILE[t.module].icon} width={20} height={20} />
-              </View>
-              <View style={{ flex: 1, gap: 5 }}>
-                <Text style={styles.cardTitle} numberOfLines={1}>
-                  {t.title}
-                </Text>
-                <View style={styles.metaRow}>
-                  <View style={[styles.pill, { backgroundColor: DIFFICULTY[t.difficulty].bg }]}>
-                    <Text style={[styles.pillText, { color: DIFFICULTY[t.difficulty].fg }]}>{DIFFICULTY[t.difficulty].label}</Text>
-                  </View>
-                  <Text style={styles.small} numberOfLines={1}>
-                    {t.test_type === "general" ? "General" : "Academic"} · {MODULE_LABEL[t.module]} · {t.questionCount} Qs
-                  </Text>
-                </View>
-              </View>
-              <SvgXml xml={PRACTICE_ICONS.chevron} width={16} height={16} />
-            </View>
+          {visible.slice(0, 6).map((t) => (
+            <TestRow key={t.id} test={t} />
           ))}
           {visible.length === 0 ? <Text style={[styles.small, { textAlign: "center", paddingVertical: 12 }]}>No drills match this filter yet.</Text> : null}
 
-          <View style={styles.vault}>
+          <Pressable style={styles.vault} onPress={() => router.push("/practice/vault")} accessibilityRole="button" accessibilityLabel="Mistake and Vocab Vault">
             <View style={styles.vaultTile}>
               <SvgXml xml={PRACTICE_ICONS.vault} width={16} height={16} />
             </View>
@@ -196,7 +165,7 @@ export default function PracticeTab() {
               </Text>
             </View>
             <SvgXml xml={PRACTICE_ICONS.chevron} width={16} height={16} />
-          </View>
+          </Pressable>
         </View>
       </ScrollView>
     </View>
@@ -235,9 +204,6 @@ const styles = StyleSheet.create({
   mini: { flex: 1, backgroundColor: colors.surface, borderRadius: 16, paddingVertical: 10, paddingRight: 12, paddingLeft: 14, gap: 3 },
   miniTitle: { fontFamily: fonts.heading, fontSize: 14, lineHeight: 18, color: colors.ink },
 
-  testRow: { minHeight: 80, flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: colors.surface, borderRadius: 18, paddingVertical: 13, paddingHorizontal: 14 },
-  tile: { width: 42, height: 42, borderRadius: 12, alignItems: "center", justifyContent: "center" },
-  metaRow: { flexDirection: "row", alignItems: "center", gap: 6 },
   vault: { minHeight: 56, flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: colors.surface, borderRadius: 16, borderWidth: 1, borderColor: colors.track, paddingVertical: 10, paddingHorizontal: 14 },
   vaultTile: { width: 34, height: 34, borderRadius: 10, backgroundColor: "#E0E7FF", alignItems: "center", justifyContent: "center" },
 });
