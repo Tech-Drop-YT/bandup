@@ -86,7 +86,7 @@ export function buildPersonalizedTasks({ attempts, weaknesses, tests, diagnostic
   for (const m of ["reading", "listening", "speaking", "writing"] as Module[]) take({ module: m });
 
   const day = dayNumber();
-  return picks.map(({ module, tag, accuracy }, i) => {
+  const testTasks: RoadmapTask[] = picks.map(({ module, tag, accuracy }, i) => {
     const forModule = pool.filter((t) => t.module === module);
     const matching = tag ? forModule.filter((t) => t.skill_tags.includes(tag)) : [];
     const list = matching.length ? matching : forModule;
@@ -120,8 +120,25 @@ export function buildPersonalizedTasks({ attempts, weaknesses, tests, diagnostic
       focusReason: reason,
       taskCount: module === "speaking" ? 3 : module === "writing" ? 1 : Math.max(1, test?.questionCount ?? 5),
       skillTag: tag,
+      kind: "test" as const,
     };
   });
+
+  // PRD Task 1, the micro-skill fix: a 5-minute Fix-it lesson on the weakest skill tag comes first.
+  const weakest = [...weaknesses].sort((a, b) => a.accuracy_percent - b.accuracy_percent).find((w) => w.accuracy_percent < 90);
+  if (!weakest) return testTasks;
+  const info = tagInfo(weakest.skill_tag);
+  const drill: RoadmapTask = {
+    title: info.short,
+    module: weakest.module,
+    minutes: 5,
+    goal: `Fix Your ${info.name} Mistakes`,
+    focusReason: `A 5-minute Fix-it lesson on the ${info.name} mistakes from your ${LABEL[weakest.module]} practice (${Math.round(weakest.accuracy_percent)}% right so far)`,
+    taskCount: 8,
+    skillTag: weakest.skill_tag,
+    kind: "drill",
+  };
+  return [drill, ...testTasks.slice(0, 2)];
 }
 
 function toJson(t: RoadmapTask) {
@@ -136,6 +153,7 @@ function toJson(t: RoadmapTask) {
     duration_min: t.minutes,
     minutes: t.minutes,
     skill_tag: t.skillTag ?? null,
+    kind: t.kind ?? "test",
   };
 }
 

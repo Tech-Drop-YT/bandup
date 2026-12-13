@@ -11,6 +11,7 @@ import { bandTrend, humanizeTag, latestBands, MODULES, useDashboard, type Attemp
 import { useAuthStore } from "@/store/useAuthStore";
 import { useDiagnosticStore } from "@/store/useDiagnosticStore";
 import { useOnboardingStore } from "@/store/useOnboardingStore";
+import { openDrill } from "@/components/drill/FixItCard";
 import { colors, fonts } from "@/theme/tokens";
 
 const RANGES: { key: TrendRange; label: string; period: string }[] = [
@@ -153,7 +154,7 @@ export default function ProgressTab() {
                         </Text>
                         <Text style={styles.caption}>{Math.round(w.accuracy_percent)}% accuracy</Text>
                       </View>
-                      <Pressable onPress={() => router.navigate("/practice")} accessibilityRole="button" accessibilityLabel={`Drill ${humanizeTag(w.skill_tag)}`} style={styles.drillLip}>
+                      <Pressable onPress={() => openDrill({ source: "progress", tag: w.skill_tag, module: w.module })} accessibilityRole="button" accessibilityLabel={`Fix-it drill: ${humanizeTag(w.skill_tag)}`} style={styles.drillLip}>
                         <View style={styles.drill}>
                           <Text style={styles.drillText}>Drill</Text>
                         </View>

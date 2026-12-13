@@ -34,6 +34,8 @@ export type RoadmapTask = {
   focusReason?: string;
   taskCount?: number;
   skillTag?: string;
+  /** "drill" = a Fix-it lesson on skillTag (no test); default "test". */
+  kind?: "test" | "drill";
 };
 
 type DashboardData = {
@@ -75,6 +77,7 @@ function toTask(raw: unknown): RoadmapTask | null {
     focusReason: (r.focus_reason as string) || undefined,
     taskCount: Number.isFinite(count) && count > 0 ? count : undefined,
     skillTag: (r.skill_tag as string) || undefined,
+    kind: r.kind === "drill" ? "drill" : "test",
   };
 }
 

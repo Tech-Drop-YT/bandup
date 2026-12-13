@@ -17,6 +17,7 @@ import { useAuthStore } from "@/store/useAuthStore";
 import { dayKeyFor, useRoadmapStore } from "@/store/useRoadmapStore";
 import { useTodayRoadmap } from "@/lib/personalize";
 import { openTest } from "@/components/test/TestRow";
+import { openDrill } from "@/components/drill/FixItCard";
 import { firstSample } from "@/content/practiceTests";
 import { useDiagnosticStore } from "@/store/useDiagnosticStore";
 import { daysUntil, useOnboardingStore } from "@/store/useOnboardingStore";
@@ -256,7 +257,7 @@ export default function HomeTab() {
             }
             const leftSide = i % 2 === 1;
             const title = node.kind === "task" ? node.task.title : "Your band report";
-            const sub = node.kind === "task" ? `${MODULE_LABEL[node.task.module]} · ${node.task.minutes} min` : "Unlocks after stage 1";
+            const sub = node.kind === "task" ? `${node.task.kind === "drill" ? "Fix-it" : MODULE_LABEL[node.task.module]} · ${node.task.minutes} min` : "Unlocks after stage 1";
             return (
               <View key={i}>
                 <Tap
@@ -482,9 +483,12 @@ function Popover({ node, taskIndex, x, top, width, onClose }: { node: PathNode; 
     // Inside the popover: the goal and why it matters for this student, not the short path label.
     title = task.goal ?? task.title;
     reason = task.focusReason ?? `${MODULE_LABEL[task.module]} practice picked for today`;
-    sub = `${task.taskCount ?? 1} ${(task.taskCount ?? 1) === 1 ? "task" : "tasks"} · ${task.minutes} min`;
-    // Opens the task's own test; finishing it marks this node done on the path.
-    go = () => openTest(task.module, task.testId ?? firstSample(task.module).id, taskIndex);
+    sub = task.kind === "drill" ? `${task.taskCount ?? 8} bite-size exercises · ${task.minutes} min` : `${task.taskCount ?? 1} ${(task.taskCount ?? 1) === 1 ? "task" : "tasks"} · ${task.minutes} min`;
+    // Opens the task's own test or Fix-it lesson; finishing it marks this node done on the path.
+    go = () =>
+      task.kind === "drill"
+        ? openDrill({ source: "path", tag: task.skillTag, module: task.module, roadmap: taskIndex })
+        : openTest(task.module, task.testId ?? firstSample(task.module).id, taskIndex);
   } else {
     title = "Your band report";
     sub = locked ? "Unlocks after stage 1" : "See how far you've come";

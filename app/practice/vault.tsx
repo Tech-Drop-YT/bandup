@@ -5,6 +5,7 @@ import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, { interpolate, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { Button } from "@/components/Button";
+import { openDrill } from "@/components/drill/FixItCard";
 import { ChevronLeft } from "@/components/icons";
 import { KiloHead } from "@/components/mascot/KiloHead";
 import { ProGate } from "@/components/ProGate";
@@ -14,6 +15,7 @@ import { getSupabase } from "@/lib/supabase";
 import { useAuthStore } from "@/store/useAuthStore";
 import { todayKey } from "@/store/useRoadmapStore";
 import { colors, fonts } from "@/theme/tokens";
+import { SAMPLE_VAULT_CARDS } from "@/content/drillSamples";
 
 type Card = {
   id: string;
@@ -28,12 +30,7 @@ type Card = {
 };
 
 /** Shown until the student has real mistakes saved, so the deck can be tried straight away. */
-const SAMPLE_CARDS: Card[] = [
-  { id: "sample-1", module: "writing", item_type: "grammar", original_text: "People who lives in cities has more stress.", corrected_text: "People who live in cities experience more stress.", explanation: "'People' is plural, so the verbs are 'live' and 'experience', not 'lives' and 'has'.", skill_tag: "subject_verb_agreement", repetitions: 0, sample: true },
-  { id: "sample-2", module: "writing", item_type: "vocabulary", original_text: "This is a very big problem in nowadays society.", corrected_text: "This is a pressing problem in modern society.", explanation: "'Nowadays' is an adverb and can't describe a noun. 'Pressing' is a stronger word than 'very big'.", skill_tag: "word_choice", repetitions: 1, sample: true },
-  { id: "sample-3", module: "speaking", item_type: "fluency", original_text: "Um, I think, like, the city is, uh, good.", corrected_text: "I'd say the city is a great place to live, mainly because…", explanation: "Replace fillers with a short pause, then give a reason straight away.", skill_tag: "filler_words", repetitions: 0, sample: true },
-  { id: "sample-4", module: "reading", item_type: "vocabulary", original_text: "Narrow streets stay cool all day.\nYour answer: True", corrected_text: "False", explanation: "The passage says they are cool in the morning but trap heat in the evening. 'All day' contradicts it.", skill_tag: "true_false_not_given", repetitions: 2, sample: true },
-];
+const SAMPLE_CARDS: Card[] = SAMPLE_VAULT_CARDS;
 
 export default function VaultScreen() {
   return (
@@ -136,12 +133,21 @@ function Vault() {
                 : "No cards are due today. New mistakes from your tests land here automatically."}
             </Text>
             <View style={{ alignSelf: "stretch", gap: 10, marginTop: 12 }}>
-              {totalSaved > 0 && !showAll ? <Button label="Review all saved cards" onPress={() => setShowAll(true)} /> : null}
+              {totalSaved > 0 ? <Button label="Start a Fix-it lesson" onPress={() => openDrill({ source: "vault" })} /> : null}
+              {totalSaved > 0 && !showAll ? <Button label="Review all saved cards" variant="secondary" onPress={() => setShowAll(true)} /> : null}
               <Button label="Back to Practice" variant="secondary" onPress={() => (router.canGoBack() ? router.back() : router.replace("/practice"))} />
             </View>
           </View>
         ) : (
           <>
+            <Tap onPress={() => openDrill({ source: "vault" })} accessibilityRole="button" accessibilityLabel="Start a Fix-it lesson from your due cards" style={styles.lesson}>
+              <KiloHead width={40} />
+              <View style={{ flex: 1 }}>
+                <Text style={styles.lessonTitle}>Turn these into a Fix-it lesson</Text>
+                <Text style={styles.small}>Tap-to-fix, fill the gap, build and say it · 4 min</Text>
+              </View>
+              <Text style={styles.lessonGo}>Start</Text>
+            </Tap>
             <View style={styles.meta}>
               <View style={styles.tag}>
                 <Text style={styles.tagText}>
@@ -195,6 +201,9 @@ const styles = StyleSheet.create({
   title: { fontFamily: fonts.heading, fontSize: 22, lineHeight: 28, color: colors.ink },
   small: { fontFamily: fonts.body, fontSize: 12.5, lineHeight: 18, color: colors.textSecondary },
   body: { paddingHorizontal: 20, gap: 16, paddingTop: 8 },
+  lesson: { flexDirection: "row", alignItems: "center", gap: 12, backgroundColor: colors.primaryTint, borderRadius: 18, borderWidth: 1, borderColor: colors.accentSky, paddingVertical: 10, paddingHorizontal: 14 },
+  lessonTitle: { fontFamily: fonts.heading, fontSize: 15, lineHeight: 20, color: colors.ink },
+  lessonGo: { fontFamily: fonts.heading, fontSize: 15, color: colors.primary },
   meta: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   tag: { borderRadius: 999, backgroundColor: "#E0E7FF", paddingVertical: 5, paddingHorizontal: 10 },
   tagText: { fontFamily: fonts.heading, fontSize: 12, color: "#3730A3" },

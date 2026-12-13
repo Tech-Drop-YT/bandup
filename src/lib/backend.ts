@@ -142,3 +142,26 @@ export function getPart3Questions(cueCard: string, part2: SpeakingAnswer): Promi
 export function deleteAccount(): Promise<{ deleted: boolean }> {
   return call("delete-account", { confirm: "DELETE" });
 }
+
+// ---------------------------------------------------------------------------
+// Fix-it drills (supabase/functions/drills)
+// ---------------------------------------------------------------------------
+export type DrillPair = { wrong: string; right: string; explanation: string };
+export type DrillQuestion = { question: string; options: string[]; answer: string; explanation: string };
+
+/** Fresh practice items on the same rule as the student's mistakes. */
+export function generateDrills(input: {
+  module: "listening" | "reading" | "writing" | "speaking";
+  skill_tag?: string | null;
+  examples: { original_text: string; corrected_text: string; explanation?: string | null }[];
+  count?: number;
+}): Promise<{ rule: string; pairs: DrillPair[]; questions: DrillQuestion[] }> {
+  return call("drills", { action: "generate", ...input }, 15_000);
+}
+
+export type SpeechCheck = { transcript: string; score: number; matched: number; total: number; missed: string[]; tip: string };
+
+/** Transcribes a short "Say it again" recording and scores how many target words were said. */
+export function checkSpeech(input: { sentence: string; audio_base64: string; mime_type?: string }): Promise<SpeechCheck> {
+  return call("drills", { action: "check_speech", ...input }, 20_000);
+}

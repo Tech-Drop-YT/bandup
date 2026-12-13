@@ -4,6 +4,7 @@ import { Button } from "@/components/Button";
 import { MockReportView, ObjectiveReportView, SpeakingReportView, WritingReportView } from "@/components/test/ReportViews";
 import { LoadingScreen, TestShell } from "@/components/test/TestShell";
 import { MissingTest } from "@/components/test/screenBits";
+import { FixItCard } from "@/components/drill/FixItCard";
 import { loadReport } from "@/lib/attempts";
 import { useReportStore, type Report } from "@/store/useReportStore";
 
@@ -59,6 +60,7 @@ export default function ReportScreen() {
       {report.kind === "writing" ? <WritingReportView report={report} /> : null}
       {report.kind === "speaking" ? <SpeakingReportView report={report} /> : null}
       {report.kind === "mock" ? <MockReportView report={report} /> : null}
+      {attemptId ? <FixItCard report={report} attemptId={attemptId} /> : null}
     </TestShell>
   );
 }

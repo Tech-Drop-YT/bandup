@@ -13,6 +13,7 @@ Supabase Dashboard -> SQL Editor -> New query. Paste and run each file, in this 
 5. `migrations/20261213000000_practice_and_mock.sql` (Listening/Reading mistakes into the Mistake Vault, Full Mock Band Report)
 6. `migrations/20261213000100_vault_legacy_fix.sql` (lets Mistake Vault saves work on a table left over from the older app)
 7. `migrations/20261213000200_listening_audio.sql` (public `listening-audio` bucket for Listening MP3s)
+8. `migrations/20261213000300_fix_it_drills.sql` (Fix-it drills: `users.xp_total`, `drill_sessions`, `complete_drill_session()` for XP, streak, weak spots and Vault dates)
 
 ### Human-voice Listening audio (Kokoro, free and open source)
 
@@ -57,7 +58,7 @@ Dashboard -> Edge Functions -> Secrets (or `npx supabase secrets set NAME=value`
 
 | Secret | Needed by | Value |
 | --- | --- | --- |
-| `GEMINI_API_KEY` | evaluate-writing, evaluate-speaking | Google AI Studio API key |
+| `GEMINI_API_KEY` | evaluate-writing, evaluate-speaking, drills | Google AI Studio API key |
 | `GEMINI_MODEL` | optional | Defaults to `gemini-flash-latest` |
 | `REVENUECAT_SECRET_API_KEY` | revenuecat-webhook, entitlement checks, delete-account | RevenueCat -> API keys -> Secret key (`sk_...`) |
 | `REVENUECAT_WEBHOOK_AUTH` | revenuecat-webhook | Any long random string; paste the same value in RevenueCat's webhook Authorization header |
@@ -73,6 +74,7 @@ npx supabase link --project-ref <your-project-ref>
 npx supabase functions deploy evaluate-writing
 npx supabase functions deploy evaluate-speaking
 npx supabase functions deploy delete-account
+npx supabase functions deploy drills
 npx supabase functions deploy revenuecat-webhook --no-verify-jwt
 ```
 
@@ -94,5 +96,6 @@ If the CLI asks for Docker, add `--use-api` to each deploy command.
 | --- | --- |
 | `evaluate-writing` | Anti-gaming pre-check (0.0 without an AI call), 4 criteria from Gemini, official 0.5 rounding, inline Band 8 rewrites, vault items |
 | `evaluate-speaking` | Diagnostic, single-question practice and full 3-part test; Part 3 follow-ups; silent or under-5-word answers score 0.0 |
+| `drills` | Fix-it drills: `generate` writes fresh practice sentences on the same rule as the student's mistakes; `check_speech` transcribes a Say-it recording and scores the words. Rate limited (30 lessons, 150 speech checks a day) |
 | `delete-account` | Verifies the JWT, removes storage files and rows, deletes the auth user. Body: `{ "confirm": "DELETE" }` |
 | `revenuecat-webhook` | Mirrors the RevenueCat entitlement into `users.plan_status` and refills Speaking credits |

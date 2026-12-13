@@ -27,6 +27,8 @@ export type Profile = {
   plan_will_renew?: boolean | null;
   speaking_credits?: number;
   streak_count?: number;
+  /** Lifetime Fix-it drill XP (migration 8, written only by complete_drill_session). */
+  xp_total?: number;
   /** Quick Band Check result saved by public.save_diagnostic (migration 4). */
   diagnostic_scores?: { listening: number; reading: number; writing: number; speaking: number; overall: number } | null;
   diagnostic_completed_at?: string | null;

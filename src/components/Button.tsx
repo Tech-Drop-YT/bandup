@@ -26,7 +26,7 @@ export function Button({ label, onPress, variant = "primary", testID, disabled =
       accessibilityLabel={label}
       accessibilityState={{ disabled }}
       testID={testID}
-      className="w-full"
+      style={{ width: "100%" }}
     >
       {({ pressed }) => (
         <View
@@ -38,8 +38,10 @@ export function Button({ label, onPress, variant = "primary", testID, disabled =
           }}
         >
           <View
-            className="items-center justify-center rounded-pill"
             style={{
+              alignItems: "center",
+              justifyContent: "center",
+              borderRadius: radius.pill,
               // Figma Button: primary 54px tall, secondary 58px with a 2px border.
               height: isPrimary ? 54 : 58,
               backgroundColor: disabled ? (isPrimary ? colors.track : colors.chip) : isPrimary ? colors.primary : colors.surface,
