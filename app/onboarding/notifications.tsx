@@ -1,41 +1,13 @@
 import { useState } from "react";
-import { Platform, StyleSheet, Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { SvgXml } from "react-native-svg";
 import { Button } from "@/components/Button";
 import { OnboardingLayout } from "@/components/onboarding/OnboardingLayout";
 import { BELL_SVG, KILO_BUST_SVG } from "@/components/onboarding/notificationArt";
 import { goAfterRemindersStep } from "@/lib/afterAuth";
+import { requestReminderPermission, scheduleDailyStudyReminder } from "@/lib/reminders";
 import { useOnboardingStore } from "@/store/useOnboardingStore";
 import { colors, fonts } from "@/theme/tokens";
-
-/**
- * Asks for notification permission. Never throws: Expo Go and older Android
- * versions can reject parts of this, and the flow must carry on regardless.
- */
-async function requestNotificationPermission(): Promise<boolean> {
-  try {
-    const Notifications = await import("expo-notifications");
-    if (Platform.OS === "android") {
-      // Expo Go on Android can throw a NullPointerException here. The channel is
-      // optional, so a failure must never stop the permission prompt below.
-      try {
-        await Notifications.setNotificationChannelAsync("reminders", {
-          name: "Study reminders",
-          importance: Notifications.AndroidImportance.DEFAULT,
-        });
-      } catch (error) {
-        console.warn("Could not create the reminders channel", error);
-      }
-    }
-    const existing = await Notifications.getPermissionsAsync();
-    if (existing.granted) return true;
-    const result = await Notifications.requestPermissionsAsync();
-    return result.granted;
-  } catch (error) {
-    console.warn("Notification permission request failed", error);
-    return false;
-  }
-}
 
 /**
  * Figma 1:2230 "Notifications · Reminders". Shown right after sign up / log in
@@ -49,7 +21,8 @@ export default function NotificationsStep() {
   const allow = async () => {
     if (busy) return;
     setBusy(true);
-    const granted = await requestNotificationPermission();
+    const granted = await requestReminderPermission();
+    if (granted) await scheduleDailyStudyReminder(targetBand);
     setNotificationsEnabled(granted);
     setBusy(false);
     void goAfterRemindersStep();

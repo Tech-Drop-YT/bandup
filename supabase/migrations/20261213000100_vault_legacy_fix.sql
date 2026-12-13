@@ -50,3 +50,39 @@ begin
 end $$;
 
 drop index if exists public.mistake_vault_user_original_unique;
+
+-- 4. Policies: drop anything left from the older app, then set BandUp's own-row rules.
+--    Users may read, insert, update and delete only their own cards.
+--    SM-2 scheduling columns stay server-side (review_vault_item), so a client can't fake progress.
+do $$
+declare
+  pol record;
+begin
+  if to_regclass('public.mistake_vault') is null then
+    return;
+  end if;
+
+  for pol in
+    select policyname from pg_policies
+    where schemaname = 'public' and tablename = 'mistake_vault'
+  loop
+    execute format('drop policy %I on public.mistake_vault', pol.policyname);
+  end loop;
+
+  alter table public.mistake_vault enable row level security;
+
+  create policy mistake_vault_select_own on public.mistake_vault for select to authenticated
+    using ((select auth.uid()) = user_id);
+  create policy mistake_vault_insert_own on public.mistake_vault for insert to authenticated
+    with check ((select auth.uid()) = user_id);
+  create policy mistake_vault_update_own on public.mistake_vault for update to authenticated
+    using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+  create policy mistake_vault_delete_own on public.mistake_vault for delete to authenticated
+    using ((select auth.uid()) = user_id);
+
+  revoke insert, update on public.mistake_vault from anon, authenticated;
+  grant select, delete on public.mistake_vault to authenticated;
+  grant insert (user_id, module, item_type, original_text, corrected_text, explanation, skill_tag, dedupe_key, source_attempt_id)
+    on public.mistake_vault to authenticated;
+  grant update (is_archived, corrected_text, explanation) on public.mistake_vault to authenticated;
+end $$;
