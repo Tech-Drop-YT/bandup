@@ -95,13 +95,17 @@ const LISTENING_TESTS: FullTest[] = [
     timeLimitSeconds: 8 * 60,
     audioSeconds: 70,
     transcript:
-      "Hello, Westfield Sports Centre, how can I help? Hi, I'd like to book a place on the beginners' swimming course. " +
-      "Of course. Can I take your name? Yes, it's Daniel Okafor. That's O, K, A, F, O, R. Thank you. " +
-      "The beginners' course runs on Tuesday evenings from seven until eight, for eight weeks. " +
-      "The full course costs sixty-five pounds, but members get a twenty percent discount. " +
-      "Are you a member? No, not yet. Then it's sixty-five. You'll need to bring your own towel and goggles; swimming caps are provided. " +
-      "And what's the best phone number for you? It's oh seven nine three two, four four eight, one five six. " +
-      "Lovely. The first session is on the fourteenth of March. Please arrive ten minutes early to fill in a health form.",
+      "Receptionist: Hello, Westfield Sports Centre, how can I help?\n" +
+      "Daniel: Hi, I'd like to book a place on the beginners' swimming course.\n" +
+      "Receptionist: Of course. Can I take your name?\n" +
+      "Daniel: Yes, it's Daniel Okafor. That's O, K, A, F, O, R.\n" +
+      "Receptionist: Thank you. The beginners' course runs on Tuesday evenings from seven until eight, for eight weeks. " +
+      "The full course costs sixty-five pounds, but members get a twenty percent discount. Are you a member?\n" +
+      "Daniel: No, not yet.\n" +
+      "Receptionist: Then it's sixty-five. You'll need to bring your own towel and goggles; swimming caps are provided. " +
+      "And what's the best phone number for you?\n" +
+      "Daniel: It's oh seven nine three two, four four eight, one five six.\n" +
+      "Receptionist: Lovely. The first session is on the fourteenth of March. Please arrive ten minutes early to fill in a health form.",
     questions: [
       { id: "s1", kind: "gap", prompt: "Surname: ______", answer: "Okafor", wordLimit: "ONE WORD ONLY", skill_tag: "spelling_names" },
       { id: "s2", kind: "mcq", prompt: "On which day does the course run?", options: ["Monday", "Tuesday", "Thursday"], answer: "Tuesday", skill_tag: "form_completion" },

@@ -1,4 +1,6 @@
 import { create } from "zustand";
+import { createJSONStorage, persist } from "zustand/middleware";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 export type IeltsModule = "academic" | "general";
 export type TargetBand = 6.0 | 6.5 | 7.0 | 7.5 | 8.0;
@@ -82,7 +84,7 @@ const initialState = {
   notificationsEnabled: false,
 };
 
-export const useOnboardingStore = create<OnboardingState>((set) => ({
+export const useOnboardingStore = create<OnboardingState>()(persist((set) => ({
   ...initialState,
 
   setModule: (module) => set({ module }),
@@ -98,6 +100,10 @@ export const useOnboardingStore = create<OnboardingState>((set) => ({
   stepDailyMinutes: (direction) => set((s) => ({ dailyMinutes: clampMinutes(s.dailyMinutes + direction * DAILY_MINUTES_STEP) })),
   setNotificationsEnabled: (notificationsEnabled) => set({ notificationsEnabled }),
   reset: () => set({ ...initialState, examDate: isoDaysFromToday(60) }),
+}), {
+  name: "bandup-onboarding",
+  storage: createJSONStorage(() => AsyncStorage),
+  partialize: (s) => ({ module: s.module, targetBand: s.targetBand, examDate: s.examDate, examPreset: s.examPreset, dailyMinutes: s.dailyMinutes, notificationsEnabled: s.notificationsEnabled }),
 }));
 
 /** Rough hours of practice between today and the exam. */

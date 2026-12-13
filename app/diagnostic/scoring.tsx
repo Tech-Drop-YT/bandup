@@ -44,6 +44,8 @@ export default function ScoringRoute() {
   useEffect(() => {
     // Local evaluator for now; a Supabase Edge Function can replace computeScores later.
     setScores(computeScores());
+    // Already signed in (retaking it from Home): save the new result to the account right away.
+    if (useAuthStore.getState().session) void useAuthStore.getState().refreshProfile();
     const tick = setInterval(() => {
       const ms = Date.now() - t0.current;
       setElapsed(ms);

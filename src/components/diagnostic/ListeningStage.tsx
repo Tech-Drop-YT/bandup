@@ -4,6 +4,8 @@ import { LinearGradient } from "expo-linear-gradient";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { LISTENING } from "@/content/diagnostic";
 import { useDiagnosticStore } from "@/store/useDiagnosticStore";
+import { resetPlaybackRouting } from "@/lib/audioMode";
+import { estimateSeconds, preloadVoices, speakScript, type SpeechHandle } from "@/lib/listeningVoice";
 import { CoverImage } from "@/components/CoverImage";
 import { colors, fonts } from "@/theme/tokens";
 import { HeadphonesIcon, LockIcon, OnceInfoIcon, PlayIcon } from "./bandCheckIcons";
@@ -13,7 +15,7 @@ const bg = require("../../../assets/images/diagnostic-listening-bg.jpg");
 
 /**
  * Plays the tour exactly once: no pause, no seek, no replay. With no bundled
- * audio file it simulates a short clip so QA is never blocked.
+ * audio file the tour's own script is read by the AI voice (never another test's script).
  */
 function useSinglePlay() {
   const started = useDiagnosticStore((s) => s.listeningStarted);
@@ -27,20 +29,27 @@ function useSinglePlay() {
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const hasAudio = LISTENING.audio != null;
-  const total = hasAudio ? Math.max(1, status.duration || 1) : LISTENING.simulatedSeconds;
+  const speechSeconds = estimateSeconds(LISTENING.transcript);
+  const speech = useRef<SpeechHandle | null>(null);
+  const total = hasAudio ? Math.max(1, status.duration || 1) : speechSeconds;
   const elapsed = finished ? total : hasAudio ? status.currentTime : simulatedElapsed;
 
   useEffect(() => {
     if (hasAudio && started && status.didJustFinish) finishListening();
   }, [hasAudio, started, status.didJustFinish, finishListening]);
 
-  useEffect(() => () => {
-    if (timer.current) clearInterval(timer.current);
-  }, []);
+  useEffect(() => {
+    if (!hasAudio) void preloadVoices();
+    return () => {
+      if (timer.current) clearInterval(timer.current);
+      speech.current?.stop();
+    };
+  }, [hasAudio]);
 
-  const play = () => {
+  const play = async () => {
     if (started) return; // single-play lock
     startListening();
+    await resetPlaybackRouting();
     if (hasAudio) {
       try {
         player.play();
@@ -50,16 +59,21 @@ function useSinglePlay() {
       return;
     }
     const t0 = Date.now();
+    const stopAll = () => {
+      if (timer.current) clearInterval(timer.current);
+      timer.current = null;
+      setSimulatedElapsed(speechSeconds);
+      finishListening();
+    };
+    speech.current = speakScript(LISTENING.transcript, { onDone: stopAll });
     timer.current = setInterval(() => {
       const secs = (Date.now() - t0) / 1000;
-      if (secs >= LISTENING.simulatedSeconds) {
-        if (timer.current) clearInterval(timer.current);
-        setSimulatedElapsed(LISTENING.simulatedSeconds);
-        finishListening();
-      } else {
-        setSimulatedElapsed(secs);
-      }
-    }, 200);
+      // Safety net if the speech engine never reports "done".
+      if (secs >= speechSeconds * 2.5) {
+        speech.current?.stop();
+        stopAll();
+      } else setSimulatedElapsed(Math.min(secs, speechSeconds * 0.98));
+    }, 250);
   };
 
   return { started, finished, play, progress: Math.min(1, elapsed / total) };
@@ -90,7 +104,7 @@ export function ListeningStage() {
           </View>
           <View style={styles.player}>
             <Pressable
-              onPress={play}
+              onPress={() => void play()}
               disabled={started}
               accessibilityRole="button"
               accessibilityLabel={started ? (finished ? "Audio finished" : "Audio playing") : "Play audio. It plays only once."}

@@ -4,7 +4,7 @@ import { ListeningRunner } from "@/components/test/ListeningRunner";
 import { LoadingScreen } from "@/components/test/TestShell";
 import { MissingTest, finishRoadmap } from "@/components/test/screenBits";
 import { saveObjectiveAttempt } from "@/lib/attempts";
-import { gradeObjective, useFullTest } from "@/lib/tests";
+import { gradeObjective, listeningPlayable, useFullTest } from "@/lib/tests";
 
 /** Listening practice: single-play audio, locked questions until Play, live countdown. */
 export default function ListeningTestScreen() {
@@ -26,5 +26,7 @@ export default function ListeningTestScreen() {
 
   if (test === undefined) return <LoadingScreen />;
   if (!test || test.module !== "listening") return <MissingTest />;
+  // Never play another test's script over these questions: no recording and no script means it can't be taken.
+  if (!listeningPlayable(test)) return <MissingTest title="This recording isn't ready yet" body="This Listening test has no audio or script yet. Pick another test for now." />;
   return <ListeningRunner test={test} onSubmit={onSubmit} onExit={() => router.back()} submitting={saving} />;
 }

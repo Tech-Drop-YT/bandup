@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Animated, StyleSheet, Text, View, type ScrollViewInstance } from "react-native";
+import { ActivityIndicator, Animated, StyleSheet, Text, View, type ScrollViewInstance } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import * as Speech from "expo-speech";
@@ -9,6 +9,7 @@ import { CoverImage } from "@/components/CoverImage";
 import { HeadphonesIcon, LockIcon, OnceInfoIcon, PlayIcon } from "@/components/diagnostic/bandCheckIcons";
 import type { FullTest } from "@/content/practiceTests";
 import { resetPlaybackRouting } from "@/lib/audioMode";
+import { estimateSeconds, preloadVoices, speakScript, type SpeechHandle } from "@/lib/listeningVoice";
 import { colors, fonts } from "@/theme/tokens";
 import { ObjectiveQuestions } from "./ObjectiveQuestions";
 import { TestShell, confirmLeave, fmtClock, useCountdown } from "./TestShell";
@@ -26,13 +27,13 @@ type Source = "file" | "speech" | "timer";
 
 /**
  * Plays the recording exactly once (no pause, no rewind). Order of sources:
- * the test's audio file, else the script read aloud by the phone's text-to-speech
- * ("Playing AI Voice"), else a silent timer, so the flow is never blocked.
- * A file that hasn't started after 5 seconds also falls back to the AI voice.
+ * the test's MP3 (preloaded as soon as the screen opens, so Play starts at once),
+ * else the script read by the best AI voice on the phone ("Playing AI Voice").
+ * A file that can't load within 15 s, or hasn't started 5 s after Play, falls back to the AI voice.
  */
 function useSinglePlay(test: FullTest) {
   const url = playableUrl(test.audioUrl);
-  const player = useAudioPlayer(url ? { uri: url } : null);
+  const player = useAudioPlayer(url ? { uri: url } : null, { downloadFirst: true });
   const status = useAudioPlayerStatus(player);
   const [phase, setPhase] = useState<Phase>("ready");
   const [source, setSource] = useState<Source>(url ? "file" : test.transcript ? "speech" : "timer");
@@ -40,11 +41,28 @@ function useSinglePlay(test: FullTest) {
   const startedAt = useRef(0);
   const tick = useRef<ReturnType<typeof setInterval> | null>(null);
   const watchdog = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const speech = useRef<SpeechHandle | null>(null);
   const phaseRef = useRef(phase);
   phaseRef.current = phase;
-  const words = test.transcript ? test.transcript.split(/\s+/).length : 0;
-  const speechSeconds = Math.max(20, Math.round(words / 2.3));
+  const speechSeconds = test.transcript ? estimateSeconds(test.transcript) : 0;
   const estimate = source === "speech" ? speechSeconds : (test.audioSeconds ?? 60);
+  /** The MP3 is still buffering: the Play button shows "Loading audio…". */
+  const [loadTimedOut, setLoadTimedOut] = useState(false);
+  const loading = source === "file" && !status.isLoaded && !loadTimedOut;
+
+  // Warm up the AI voice and, for a file, give it 15 s to buffer before switching to the AI voice.
+  useEffect(() => {
+    void preloadVoices();
+    if (!url) return;
+    const t = setTimeout(() => setLoadTimedOut(true), 15000);
+    return () => clearTimeout(t);
+  }, [url]);
+  useEffect(() => {
+    if (loadTimedOut && source === "file" && !status.isLoaded && phaseRef.current === "ready") {
+      console.warn("[listening] audio file didn't load in 15 s:", url);
+      setSource(test.transcript ? "speech" : "timer");
+    }
+  }, [loadTimedOut, source, status.isLoaded, url, test.transcript]);
 
   const finish = useCallback(() => {
     if (tick.current) clearInterval(tick.current);
@@ -61,6 +79,7 @@ function useSinglePlay(test: FullTest) {
     () => () => {
       if (tick.current) clearInterval(tick.current);
       if (watchdog.current) clearTimeout(watchdog.current);
+      speech.current?.stop();
       void Speech.stop();
       try {
         player.pause();
@@ -69,40 +88,19 @@ function useSinglePlay(test: FullTest) {
     [player],
   );
 
-  const speak = useCallback(
-    async (language: string | undefined, attempt: number) => {
-      await Speech.stop();
-      const began = Date.now();
-      Speech.speak(test.transcript!, {
-        language,
-        rate: 0.92,
-        pitch: 1.0,
-        volume: 1.0,
-        onStart: () => console.log("[listening] AI voice started"),
-        onDone: () => {
-          // A long script that "finishes" instantly means the voice wasn't available: try the default voice once.
-          if (attempt === 0 && Date.now() - began < 2500 && words > 30) void speak(undefined, 1);
-          else finish();
-        },
-        onError: (e) => {
-          console.warn("[listening] AI voice error", e);
-          if (attempt === 0) void speak(undefined, 1);
-          else finish();
-        },
-      });
-    },
-    [test.transcript, words, finish],
-  );
-
-  const startSpeech = useCallback(async () => {
+  const startSpeech = useCallback(() => {
     setSource("speech");
     startedAt.current = Date.now();
     setSimElapsed(0);
-    await speak("en-GB", 0);
-  }, [speak]);
+    speech.current?.stop();
+    speech.current = speakScript(test.transcript!, {
+      onStart: () => console.log("[listening] AI voice started"),
+      onDone: finish,
+    });
+  }, [test.transcript, finish]);
 
   const play = async () => {
-    if (phase !== "ready") return; // single-play lock
+    if (phase !== "ready" || loading) return; // single-play lock
     setPhase("playing");
     startedAt.current = Date.now();
     await resetPlaybackRouting();
@@ -125,11 +123,11 @@ function useSinglePlay(test: FullTest) {
         try {
           player.pause();
         } catch {}
-        if (test.transcript) void startSpeech();
+        if (test.transcript) startSpeech();
         else setSource("timer");
       }, 5000);
     } else if (source === "speech") {
-      await startSpeech();
+      startSpeech();
     }
   };
 
@@ -142,7 +140,7 @@ function useSinglePlay(test: FullTest) {
 
   const total = source === "file" ? Math.max(1, status.duration || estimate) : estimate;
   const elapsed = phase === "done" ? total : source === "file" ? status.currentTime : Math.min(simElapsed, total * 0.98);
-  return { phase, play, progress: Math.min(1, elapsed / total), total, elapsed, mode: source };
+  return { phase, play, progress: Math.min(1, elapsed / total), total, elapsed, mode: source, loading };
 }
 
 type Props = {
@@ -199,16 +197,16 @@ export function ListeningRunner({ test, answerSeconds, mode = "practice", onSubm
           <View style={styles.playRow}>
             <Tap
               onPress={() => void audio.play()}
-              disabled={audio.phase !== "ready"}
+              disabled={audio.phase !== "ready" || audio.loading}
               accessibilityRole="button"
-              accessibilityLabel={audio.phase === "ready" ? "Play the recording. It plays once." : audio.phase === "playing" ? "Playing" : "Finished"}
+              accessibilityLabel={audio.loading ? "Loading audio" : audio.phase === "ready" ? "Play the recording. It plays once." : audio.phase === "playing" ? "Playing" : "Finished"}
               style={[styles.play, audio.phase !== "ready" && { backgroundColor: "rgba(255,255,255,0.25)" }]}
             >
-              {audio.phase === "ready" ? <PlayIcon /> : <HeadphonesIcon />}
+              {audio.loading ? <ActivityIndicator color={colors.primary} /> : audio.phase === "ready" ? <PlayIcon /> : <HeadphonesIcon />}
             </Tap>
             <View style={{ flex: 1, gap: 6 }}>
               <Text style={styles.mediaTitle} numberOfLines={1}>
-                {audio.phase === "ready" ? "Tap play when you're ready" : audio.phase === "playing" ? "Listening…" : "Recording finished"}
+                {audio.loading ? "Loading audio…" : audio.phase === "ready" ? "Tap play when you're ready" : audio.phase === "playing" ? "Listening…" : "Recording finished"}
               </Text>
               <View style={styles.bar}>
                 <View style={[styles.barFill, { width: `${audio.progress * 100}%` }]} />

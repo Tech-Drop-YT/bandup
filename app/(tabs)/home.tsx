@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions, type ScrollViewInstance } from "react-native";
+import { ActivityIndicator, Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions, type ScrollViewInstance } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { StatusBar } from "expo-status-bar";
@@ -80,11 +80,14 @@ export default function HomeTab() {
   const name = profile?.full_name ?? (user?.user_metadata?.full_name as string | undefined) ?? user?.email ?? "";
   // Saved on the account (survives logout/login), or just taken on this phone.
   const diagnostic = (profile?.diagnostic_scores as Partial<Record<Module, number>> | null | undefined) ?? localScores ?? null;
-  const checkDoneEarly = localScores != null || profile?.diagnostic_completed_at != null || attempts.some((a) => a.mode === "diagnostic");
+  // Done when it's saved on the account, taken on this phone, or the student already has any test attempts.
+  const checkDoneEarly = localScores != null || profile?.diagnostic_completed_at != null || attempts.length > 0;
   // Today's personalised plan: saved in daily_roadmap (or on the phone), generated once per day.
   const tasks = useTodayRoadmap(user?.id ?? null, roadmap, checkDoneEarly && !loading, { attempts, weaknesses, tests: bankTests, diagnostic }, DEFAULT_TASKS).slice(0, 3);
   // Saved on the account (survives logout/login), or just taken on this phone.
-  const checkDone = localScores != null || profile?.diagnostic_completed_at != null || attempts.some((a) => a.mode === "diagnostic");
+  const checkDone = checkDoneEarly;
+  /** Still reading the account from Supabase: don't flash the Quick Band Check as unfinished. */
+  const hydrating = !checkDone && user != null && (loading || profile == null);
 
   // Node states: everything before the first unfinished step is done, that step is active, the rest locked.
   const nodes = useMemo<PathNode[]>(() => {
@@ -203,7 +206,12 @@ export default function HomeTab() {
           </View>
         </View>
 
-        {/* Winding path */}
+        {/* Winding path (a spinner while the account's progress loads, so it never flashes as reset) */}
+        {hydrating ? (
+          <View style={styles.pathLoading} accessibilityLabel="Loading your progress">
+            <ActivityIndicator color={colors.primary} />
+          </View>
+        ) : (
         <View style={{ width, height: pathHeight }} onLayout={(e) => setPathTop(e.nativeEvent.layout.y)}>
           <Svg width={width} height={pathHeight} style={StyleSheet.absoluteFill} pointerEvents="none">
             {centers.slice(1).map((to, i) => {
@@ -311,6 +319,7 @@ export default function HomeTab() {
             </>
           ) : null}
         </View>
+        )}
       </ScrollView>
     </View>
   );
@@ -519,6 +528,7 @@ const shadow = {
 };
 
 const styles = StyleSheet.create({
+  pathLoading: { height: 320, alignItems: "center", justifyContent: "center" },
   root: { flex: 1, backgroundColor: colors.sheet },
   header: { height: 54, paddingHorizontal: 20, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   pills: { flexDirection: "row", alignItems: "center", gap: 10 },

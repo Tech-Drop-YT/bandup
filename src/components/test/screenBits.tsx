@@ -11,12 +11,12 @@ export function finishRoadmap(roadmap: string | undefined) {
   if (roadmap != null && roadmap !== "" && Number.isInteger(index) && index >= 0 && index < 3) useRoadmapStore.getState().markDone(index);
 }
 
-export function MissingTest() {
+export function MissingTest({ title = "This test isn't available", body = "It may have been removed, or your plan doesn't include it yet." }: { title?: string; body?: string } = {}) {
   return (
     <View style={styles.root}>
       <KiloHead width={96} />
-      <Text style={styles.title}>This test isn't available</Text>
-      <Text style={styles.body}>It may have been removed, or your plan doesn't include it yet.</Text>
+      <Text style={styles.title}>{title}</Text>
+      <Text style={styles.body}>{body}</Text>
       <View style={{ alignSelf: "stretch" }}>
         <Button label="Browse all tests" onPress={() => router.replace("/practice/all-tests")} />
       </View>

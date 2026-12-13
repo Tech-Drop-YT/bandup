@@ -1,4 +1,6 @@
 import { create } from "zustand";
+import { createJSONStorage, persist } from "zustand/middleware";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { LISTENING, READING, type TfngAnswer } from "@/content/diagnostic";
 import { scoreDiagnostic, type SkillScores } from "@/lib/scoring";
 
@@ -19,7 +21,13 @@ type DiagnosticState = {
   speakingDurationSec: number;
   skipped: Record<Stage, boolean>;
   scores: SkillScores | null;
+  /** The account this result was saved to. null = taken on this phone and not saved yet. */
+  ownerId: string | null;
 
+  /** Marks the result as saved to this account. */
+  setOwner: (userId: string) => void;
+  /** Puts the account's saved result on this phone (after a reload or on a new phone). */
+  hydrate: (scores: SkillScores, userId: string) => void;
   startListening: () => void;
   finishListening: () => void;
   answerListening: (question: number, option: number) => void;
@@ -46,6 +54,7 @@ const initial = () => ({
   speakingDurationSec: 0,
   skipped: { listening: false, reading: false, writing: false, speaking: false },
   scores: null as SkillScores | null,
+  ownerId: null as string | null,
 });
 
 function questionCount(stage: number): number {
@@ -54,8 +63,11 @@ function questionCount(stage: number): number {
   return 1;
 }
 
-export const useDiagnosticStore = create<DiagnosticState>((set, get) => ({
+export const useDiagnosticStore = create<DiagnosticState>()(persist((set, get) => ({
   ...initial(),
+
+  setOwner: (ownerId) => set({ ownerId }),
+  hydrate: (scores, ownerId) => set({ scores, ownerId }),
 
   startListening: () => set({ listeningStarted: true }),
   finishListening: () => set({ listeningFinished: true }),
@@ -113,8 +125,14 @@ export const useDiagnosticStore = create<DiagnosticState>((set, get) => ({
       skipped: s.skipped,
       allowSimulatedSpeaking: __DEV__,
     });
-    set({ scores });
+    // A new result: not saved to any account yet.
+    set({ scores, ownerId: null });
     return scores;
   },
   reset: () => set(initial()),
+}), {
+  name: "bandup-diagnostic",
+  storage: createJSONStorage(() => AsyncStorage),
+  // Only the result survives a reload; a half-finished check starts again.
+  partialize: (s) => ({ scores: s.scores, ownerId: s.ownerId }),
 }));

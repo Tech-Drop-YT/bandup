@@ -12,6 +12,21 @@ Supabase Dashboard -> SQL Editor -> New query. Paste and run each file, in this 
 4. `migrations/20261212000300_diagnostic_progress.sql` (saves the Quick Band Check per user so Home resumes after login)
 5. `migrations/20261213000000_practice_and_mock.sql` (Listening/Reading mistakes into the Mistake Vault, Full Mock Band Report)
 6. `migrations/20261213000100_vault_legacy_fix.sql` (lets Mistake Vault saves work on a table left over from the older app)
+7. `migrations/20261213000200_listening_audio.sql` (public `listening-audio` bucket for Listening MP3s)
+
+### Human-voice Listening audio (ElevenLabs)
+
+Run on your computer from the project folder (Node 18+). The keys stay on your computer and are never added to the app.
+
+```bash
+SUPABASE_URL=https://<ref>.supabase.co \
+SUPABASE_SERVICE_ROLE_KEY=<service role key> \
+ELEVENLABS_API_KEY=<elevenlabs key> \
+node scripts/generate-listening-audio.mjs --missing --dry-run   # see what it would make
+# then without --dry-run; or --id <tests_bank id> for one test
+```
+
+It reads each Listening test's script (content_json.transcript/script/..., else passage_or_prompt), voices "Name:" lines with two voices (ELEVENLABS_VOICE_A / ELEVENLABS_VOICE_B), uploads `listening-audio/<id>.mp3` and sets `tests_bank.audio_url`. The app preloads that MP3 and only uses the phone's AI voice when a test has none.
 
 All five are idempotent: safe to re-run, they keep existing rows and seeded tests, and they
 upgrade tables created from the PRD schema (drops only `users.explanation_lang`).

@@ -7,7 +7,7 @@ import { saveDiagnosticWeaknesses } from "@/lib/diagnosticWeakness";
 import { getSupabase, requireSupabase } from "@/lib/supabase";
 import { useAppStore } from "@/store/useAppStore";
 import { useDiagnosticStore } from "@/store/useDiagnosticStore";
-import { useOnboardingStore } from "@/store/useOnboardingStore";
+import { useOnboardingStore, type TargetBand } from "@/store/useOnboardingStore";
 
 WebBrowser.maybeCompleteAuthSession();
 
@@ -90,7 +90,42 @@ function providerName(user: User): string | null {
  * device before creating or signing in to their account.
  */
 function hasFreshOnboarding(): boolean {
-  return useDiagnosticStore.getState().scores != null;
+  const d = useDiagnosticStore.getState();
+  return d.scores != null && d.ownerId == null;
+}
+
+/** Waits until a persisted store has read its saved state from AsyncStorage. */
+function waitForStore(store: { persist: { hasHydrated: () => boolean; onFinishHydration: (fn: () => void) => () => void } }): Promise<void> {
+  if (store.persist.hasHydrated()) return Promise.resolve();
+  return new Promise((resolve) => {
+    const unsub = store.persist.onFinishHydration(() => {
+      unsub();
+      resolve();
+    });
+    // Never block the launch for long.
+    setTimeout(resolve, 3000);
+  });
+}
+
+/**
+ * Copies what the account already has (onboarding answers, Quick Band Check) onto this
+ * phone, so a reload, a new build or a new phone never sends a returning student back
+ * to onboarding or the Quick Band Check.
+ */
+function hydrateFromProfile(profile: Profile, userId: string): void {
+  const d = useDiagnosticStore.getState();
+  const saved = profile.diagnostic_scores;
+  if (saved && profile.diagnostic_completed_at && (d.scores == null || d.ownerId === userId || d.ownerId == null)) {
+    const fresh = d.scores != null && d.ownerId == null;
+    // Keep a newer result taken on this phone that isn't saved yet; otherwise use the account's.
+    if (!fresh) d.hydrate({ listening: Number(saved.listening), reading: Number(saved.reading), writing: Number(saved.writing), speaking: Number(saved.speaking), overall: Number(saved.overall) }, userId);
+  }
+  const o = useOnboardingStore.getState();
+  if (profile.test_type === "academic" || profile.test_type === "general") o.setModule(profile.test_type);
+  const band = Number(profile.target_band);
+  if ([6, 6.5, 7, 7.5, 8].includes(band)) o.setTargetBand(band as TargetBand);
+  if (profile.exam_date) o.setExamDate(profile.exam_date);
+  if (profile.daily_minutes) o.setDailyMinutes(Number(profile.daily_minutes));
 }
 
 /**
@@ -133,33 +168,45 @@ async function loadProfile(user: User): Promise<Profile | null> {
     if (updated) profile = updated;
   }
 
-  if (hasFreshOnboarding() && !syncedOnboardingFor.has(user.id)) {
-    const o = useOnboardingStore.getState();
-    const { data: synced, error: syncError } = await sb
-      .from("users")
-      .upsert(
-        {
-          id: user.id,
-          email: user.email ?? null,
-          test_type: o.module,
-          target_band: o.targetBand,
-          // GUESS: an unbooked exam is stored as null rather than the 60-day planning date.
-          exam_date: o.examPreset === "unbooked" ? null : o.examDate,
-          daily_minutes: o.dailyMinutes,
-        },
-        { onConflict: "id" },
-      )
-      .select("*")
-      .maybeSingle<Profile>();
-    if (syncError) console.warn("[auth] could not save onboarding answers", syncError.message);
-    else {
-      syncedOnboardingFor.add(user.id);
-      if (synced) profile = synced;
+  await Promise.all([waitForStore(useDiagnosticStore), waitForStore(useOnboardingStore)]);
+  if (hasFreshOnboarding()) {
+    if (!syncedOnboardingFor.has(user.id)) {
+      const o = useOnboardingStore.getState();
+      const { data: synced, error: syncError } = await sb
+        .from("users")
+        .upsert(
+          {
+            id: user.id,
+            email: user.email ?? null,
+            test_type: o.module,
+            target_band: o.targetBand,
+            // GUESS: an unbooked exam is stored as null rather than the 60-day planning date.
+            exam_date: o.examPreset === "unbooked" ? null : o.examDate,
+            daily_minutes: o.dailyMinutes,
+          },
+          { onConflict: "id" },
+        )
+        .select("*")
+        .maybeSingle<Profile>();
+      if (syncError) console.warn("[auth] could not save onboarding answers", syncError.message);
+      else {
+        syncedOnboardingFor.add(user.id);
+        if (synced) profile = synced;
+      }
     }
+    // A Quick Band Check taken on this phone (before sign up, or retaken from Home) goes to the account.
     const saved = await saveDiagnostic(user.id);
-    if (saved && profile) profile = { ...profile, ...saved };
+    if (saved) {
+      useDiagnosticStore.getState().setOwner(user.id);
+      if (profile) profile = { ...profile, ...saved };
+    }
+  } else if (profile && !profile.diagnostic_completed_at && useDiagnosticStore.getState().ownerId === user.id) {
+    // Saved before migration 4 existed: retry now.
+    const saved = await saveDiagnostic(user.id);
+    if (saved) profile = { ...profile, ...saved };
   }
 
+  if (profile) hydrateFromProfile(profile, user.id);
   return profile;
 }
 

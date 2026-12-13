@@ -20,6 +20,7 @@ export function testFromRow(row: Record<string, unknown>): FullTest {
   const explanations = Array.isArray(row.explanations_json) ? (row.explanations_json as unknown[]) : [];
   const tags = Array.isArray(row.skill_tags) ? (row.skill_tags as string[]) : [];
   const text = str(row.passage_or_prompt);
+  const content = (row.content_json && typeof row.content_json === "object" ? row.content_json : {}) as Record<string, unknown>;
 
   const questions: TestQuestion[] = rawQs.map((q, i) => {
     const o = (q && typeof q === "object" ? q : { prompt: q }) as Record<string, unknown>;
@@ -59,8 +60,8 @@ export function testFromRow(row: Record<string, unknown>): FullTest {
     timeLimitSeconds: Number(row.time_limit_seconds) > 0 ? Number(row.time_limit_seconds) : DEFAULT_LIMIT[module],
     passageTitle: module === "reading" ? str(row.title) : undefined,
     passage: module === "reading" ? text.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean) : undefined,
-    transcript: module === "listening" ? text || undefined : undefined,
-    audioUrl: str(row.audio_url) || null,
+    transcript: module === "listening" ? listeningScript(content, text) : undefined,
+    audioUrl: str(row.audio_url ?? content.audio_url) || null,
     audioSeconds: 60,
     questions,
     taskType: module === "writing" ? (["task1_academic", "task1_general", "task2"].includes(taskType) ? taskType : "task2") : undefined,
@@ -69,6 +70,48 @@ export function testFromRow(row: Record<string, unknown>): FullTest {
     minWords: module === "writing" ? (taskType === "task2" ? 250 : 150) : undefined,
     speaking: module === "speaking" ? speakingFromRow(text, rawQs, row.content_json) : undefined,
   };
+}
+
+/** Keys a Listening script may live under in content_json, best first. */
+const SCRIPT_KEYS = ["transcript", "script", "audio_script", "audio_transcript", "tapescript"];
+
+/**
+ * The Listening script for a tests_bank row: content_json first, then passage_or_prompt.
+ * A dialogue stored as [{speaker, text}] becomes "Speaker: text" lines (one voice per speaker).
+ */
+function listeningScript(content: Record<string, unknown>, text: string): string | undefined {
+  for (const key of SCRIPT_KEYS) {
+    const v = content[key];
+    if (typeof v === "string" && v.trim()) return v.trim();
+    if (Array.isArray(v) && v.length) {
+      const lines = v
+        .map((t): Record<string, unknown> => (t && typeof t === "object" ? (t as Record<string, unknown>) : { text: t }))
+        .map((t) => (t.speaker ? `${str(t.speaker)}: ${str(t.text ?? t.line)}` : str(t.text ?? t.line)).trim())
+        .filter(Boolean);
+      if (lines.length) return lines.join("\n");
+    }
+  }
+  return text.trim() || undefined;
+}
+
+/**
+ * Answers that never appear in a Listening script (so the test can't be answered from
+ * what is played). Number words and digits both count. Used to log broken tests_bank rows.
+ */
+export function unspokenAnswers(test: FullTest): string[] {
+  if (test.module !== "listening" || !test.transcript) return [];
+  const hay = normalizeAnswer(test.transcript.replace(/-/g, " "));
+  return test.questions
+    .filter((q) => {
+      const options = [q.answer, ...(q.accepted ?? [])].filter(Boolean).map((a) => normalizeAnswer(a.replace(/-/g, " ")));
+      return !options.some((a) => a && hay.includes(a));
+    })
+    .map((q) => `${q.id}: ${q.answer}`);
+}
+
+/** A Listening test can only be played if it has a real recording URL or a script to read. */
+export function listeningPlayable(test: FullTest): boolean {
+  return Boolean((test.audioUrl && /^https?:\/\//i.test(test.audioUrl)) || test.transcript?.trim());
 }
 
 function speakingFromRow(text: string, rawQs: unknown[], content: unknown): FullTest["speaking"] {
@@ -97,7 +140,14 @@ export async function loadFullTest(id: string): Promise<FullTest | null> {
   if (!sb || isSampleId(id)) return null;
   const { data, error } = await sb.from("tests_bank").select("*").eq("id", id).maybeSingle();
   if (error) console.warn("[tests] load failed", error.message);
-  return data ? testFromRow(data) : null;
+  if (!data) return null;
+  const test = testFromRow(data);
+  if (test.module === "listening") {
+    if (!listeningPlayable(test)) console.error(`[tests] Listening test ${test.id} has no audio_url and no script; it can't be played`);
+    const missing = unspokenAnswers(test);
+    if (missing.length && !test.audioUrl) console.warn(`[tests] Listening test ${test.id}: answers not in its script:`, missing.join(", "));
+  }
+  return test;
 }
 
 /** Loads one test for a screen. `test` stays undefined while loading, null when missing. */

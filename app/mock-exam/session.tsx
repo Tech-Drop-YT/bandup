@@ -15,7 +15,7 @@ import { saveMockExam, saveObjectiveAttempt, submitSpeaking, submitWriting } fro
 import { withTimeout, type SpeakingAnswer } from "@/lib/backend";
 import { useDashboard, type Module } from "@/lib/dashboard";
 import { scoringErrorMessage } from "@/lib/errors";
-import { gradeObjective, loadFullTest } from "@/lib/tests";
+import { gradeObjective, listeningPlayable, loadFullTest } from "@/lib/tests";
 import { useAuthStore } from "@/store/useAuthStore";
 import type { MockSection } from "@/store/useReportStore";
 import { colors, fonts } from "@/theme/tokens";
@@ -48,7 +48,7 @@ export default function MockExamSession() {
       const candidates = pool.filter((t) => t.module === m);
       for (const c of candidates) {
         const full = await withTimeout(loadFullTest(c.id), 15_000, "Loading the test").catch(() => null);
-        if (full && (m !== "writing" || full.taskType === "task2") && (m === "writing" || m === "speaking" || full.questions.length)) return full;
+        if (full && (m !== "writing" || full.taskType === "task2") && (m === "writing" || m === "speaking" || full.questions.length) && (m !== "listening" || listeningPlayable(full))) return full;
       }
       return firstSample(m);
     };
