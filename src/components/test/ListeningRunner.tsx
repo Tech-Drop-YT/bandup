@@ -10,6 +10,7 @@ import { HeadphonesIcon, LockIcon, OnceInfoIcon, PlayIcon } from "@/components/d
 import type { FullTest } from "@/content/practiceTests";
 import { resetPlaybackRouting } from "@/lib/audioMode";
 import { estimateSeconds, preloadVoices, speakScript, type SpeechHandle } from "@/lib/listeningVoice";
+import { bundledListeningAudio } from "@/content/listening/audio";
 import { colors, fonts } from "@/theme/tokens";
 import { ObjectiveQuestions } from "./ObjectiveQuestions";
 import { TestShell, confirmLeave, fmtClock, useCountdown } from "./TestShell";
@@ -27,16 +28,19 @@ type Source = "file" | "speech" | "timer";
 
 /**
  * Plays the recording exactly once (no pause, no rewind). Order of sources:
- * the test's MP3 (preloaded as soon as the screen opens, so Play starts at once),
- * else the script read by the best AI voice on the phone ("Playing AI Voice").
- * A file that can't load within 15 s, or hasn't started 5 s after Play, falls back to the AI voice.
+ * 1. the recording bundled in the app for this exact script (instant, works offline),
+ * 2. the test's MP3 from Supabase, streamed (it starts after the first few seconds arrive,
+ *    instead of waiting for the whole file) and loaded as soon as the screen opens,
+ * 3. else the script read by the phone's own voice ("Playing AI Voice"), the last resort.
+ * A remote file that can't load within 12 s, or hasn't started 5 s after Play, falls back.
  */
 function useSinglePlay(test: FullTest) {
-  const url = playableUrl(test.audioUrl);
-  const player = useAudioPlayer(url ? { uri: url } : null, { downloadFirst: true });
+  const asset = bundledListeningAudio(test.id, test.transcript);
+  const url = asset == null ? playableUrl(test.audioUrl) : null;
+  const player = useAudioPlayer(asset ?? (url ? { uri: url } : null));
   const status = useAudioPlayerStatus(player);
   const [phase, setPhase] = useState<Phase>("ready");
-  const [source, setSource] = useState<Source>(url ? "file" : test.transcript ? "speech" : "timer");
+  const [source, setSource] = useState<Source>(asset != null || url ? "file" : test.transcript ? "speech" : "timer");
   const [simElapsed, setSimElapsed] = useState(0);
   const startedAt = useRef(0);
   const tick = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -50,16 +54,16 @@ function useSinglePlay(test: FullTest) {
   const [loadTimedOut, setLoadTimedOut] = useState(false);
   const loading = source === "file" && !status.isLoaded && !loadTimedOut;
 
-  // Warm up the AI voice and, for a file, give it 15 s to buffer before switching to the AI voice.
+  // For a remote file, warm up the fallback voice and give the file 12 s before switching to it.
   useEffect(() => {
-    void preloadVoices();
     if (!url) return;
-    const t = setTimeout(() => setLoadTimedOut(true), 15000);
+    void preloadVoices();
+    const t = setTimeout(() => setLoadTimedOut(true), 12000);
     return () => clearTimeout(t);
   }, [url]);
   useEffect(() => {
     if (loadTimedOut && source === "file" && !status.isLoaded && phaseRef.current === "ready") {
-      console.warn("[listening] audio file didn't load in 15 s:", url);
+      console.warn("[listening] audio file didn't load in 12 s:", url);
       setSource(test.transcript ? "speech" : "timer");
     }
   }, [loadTimedOut, source, status.isLoaded, url, test.transcript]);

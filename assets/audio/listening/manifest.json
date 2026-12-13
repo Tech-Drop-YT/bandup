@@ -1,0 +1,312 @@
+{
+  "diagnostic-library": {
+    "file": "diagnostic-library.mp3",
+    "fingerprint": "4aaa32d536c0cd7a963100b5d4ca0f44d407808f",
+    "seconds": 28.4,
+    "timeline": [
+      {
+        "start": 0.45,
+        "end": 2.54,
+        "speaker": "narrator",
+        "text": "Welcome to the Central Library."
+      },
+      {
+        "start": 2.93,
+        "end": 6.66,
+        "speaker": "narrator",
+        "text": "On the ground floor you'll find the help desk and the newspaper lounge."
+      },
+      {
+        "start": 7.02,
+        "end": 11.44,
+        "speaker": "narrator",
+        "text": "The study desks and laptops are on the second floor, next to the quiet zone."
+      },
+      {
+        "start": 11.78,
+        "end": 16.27,
+        "speaker": "narrator",
+        "text": "The North Wing holds our rare books collection, which opens at ten every morning."
+      },
+      {
+        "start": 16.55,
+        "end": 22.13,
+        "speaker": "narrator",
+        "text": "Students can borrow up to eight books at a time, and laptops must be returned within four hours."
+      },
+      {
+        "start": 22.55,
+        "end": 27.46,
+        "speaker": "narrator",
+        "text": "The café is closed on Sundays, but vending machines are available on every floor."
+      }
+    ]
+  },
+  "sample-listening-riverside": {
+    "file": "sample-listening-riverside.mp3",
+    "fingerprint": "2141440388a6922ec87cebf60f5463bc713557fe",
+    "seconds": 58.4,
+    "timeline": [
+      {
+        "start": 0.45,
+        "end": 5.1,
+        "speaker": "narrator",
+        "text": "Good morning everyone, and welcome to the Riverside Wing of the city museum."
+      },
+      {
+        "start": 5.45,
+        "end": 8.21,
+        "speaker": "narrator",
+        "text": "My name is Clara and I'll be your guide today."
+      },
+      {
+        "start": 8.56,
+        "end": 14.9,
+        "speaker": "narrator",
+        "text": "The Riverside Wing opened in 2019 and it was designed by the architect Tomas Herrera."
+      },
+      {
+        "start": 15.18,
+        "end": 20.68,
+        "speaker": "narrator",
+        "text": "As you walk in, the gift shop is on your left and the cloakroom is straight ahead, next to the lifts."
+      },
+      {
+        "start": 21.04,
+        "end": 27.93,
+        "speaker": "narrator",
+        "text": "Please leave large bags in the cloakroom; lockers cost one pound, which you get back when you return the key."
+      },
+      {
+        "start": 28.28,
+        "end": 32.07,
+        "speaker": "narrator",
+        "text": "Our main exhibition, Rivers of Trade, is on the first floor."
+      },
+      {
+        "start": 32.36,
+        "end": 36.2,
+        "speaker": "narrator",
+        "text": "It shows how goods moved along the river for over three hundred years."
+      },
+      {
+        "start": 36.53,
+        "end": 41.77,
+        "speaker": "narrator",
+        "text": "On the second floor you will find the children's discovery zone, which is free for under twelves."
+      },
+      {
+        "start": 42.16,
+        "end": 48.82,
+        "speaker": "narrator",
+        "text": "Guided tours leave every forty-five minutes from the information desk, and the last tour starts at four fifteen."
+      },
+      {
+        "start": 49.12,
+        "end": 57.49,
+        "speaker": "narrator",
+        "text": "The café on the top floor has a terrace with views over the old harbour, but please note it closes at five, an hour before the museum."
+      }
+    ]
+  },
+  "sample-listening-sports": {
+    "file": "sample-listening-sports.mp3",
+    "fingerprint": "39f1e53d7d809b6f762feec0b74a74f3653e5625",
+    "seconds": 52.6,
+    "timeline": [
+      {
+        "start": 0.45,
+        "end": 3.54,
+        "speaker": "receptionist",
+        "text": "Hello, Westfield Sports Centre, how can I help?"
+      },
+      {
+        "start": 4.01,
+        "end": 7.8,
+        "speaker": "daniel",
+        "text": "Hi, I'd like to book a place on the beginners' swimming course."
+      },
+      {
+        "start": 8.25,
+        "end": 9.04,
+        "speaker": "receptionist",
+        "text": "Of course."
+      },
+      {
+        "start": 9.35,
+        "end": 10.56,
+        "speaker": "receptionist",
+        "text": "Can I take your name?"
+      },
+      {
+        "start": 10.92,
+        "end": 12.9,
+        "speaker": "daniel",
+        "text": "Yes, it's Daniel Okafor."
+      },
+      {
+        "start": 13.16,
+        "end": 15.12,
+        "speaker": "daniel",
+        "text": "That's O, K, A, F, O, R."
+      },
+      {
+        "start": 15.47,
+        "end": 16.22,
+        "speaker": "receptionist",
+        "text": "Thank you."
+      },
+      {
+        "start": 16.62,
+        "end": 21.93,
+        "speaker": "receptionist",
+        "text": "The beginners' course runs on Tuesday evenings from seven until eight, for eight weeks."
+      },
+      {
+        "start": 22.22,
+        "end": 27.54,
+        "speaker": "receptionist",
+        "text": "The full course costs sixty-five pounds, but members get a twenty percent discount."
+      },
+      {
+        "start": 27.91,
+        "end": 28.79,
+        "speaker": "receptionist",
+        "text": "Are you a member?"
+      },
+      {
+        "start": 29.12,
+        "end": 30.29,
+        "speaker": "daniel",
+        "text": "No, not yet."
+      },
+      {
+        "start": 30.65,
+        "end": 32.04,
+        "speaker": "receptionist",
+        "text": "Then it's sixty-five."
+      },
+      {
+        "start": 32.31,
+        "end": 36.59,
+        "speaker": "receptionist",
+        "text": "You'll need to bring your own towel and goggles; swimming caps are provided."
+      },
+      {
+        "start": 36.89,
+        "end": 38.72,
+        "speaker": "receptionist",
+        "text": "And what's the best phone number for you?"
+      },
+      {
+        "start": 39.13,
+        "end": 43.81,
+        "speaker": "daniel",
+        "text": "It's oh seven nine three two, four four eight, one five six."
+      },
+      {
+        "start": 44.19,
+        "end": 44.85,
+        "speaker": "receptionist",
+        "text": "Lovely."
+      },
+      {
+        "start": 45.23,
+        "end": 48.06,
+        "speaker": "receptionist",
+        "text": "The first session is on the fourteenth of March."
+      },
+      {
+        "start": 48.42,
+        "end": 51.73,
+        "speaker": "receptionist",
+        "text": "Please arrive ten minutes early to fill in a health form."
+      }
+    ]
+  },
+  "6209d6f7-f8e6-4a7a-b5ff-a41a76c7c7d3": {
+    "file": "library-orientation-tour.mp3",
+    "fingerprint": "00cfbbff6bcd624196031a0f29b33b17ca4dc646",
+    "seconds": 71.3,
+    "timeline": [
+      {
+        "start": 0.45,
+        "end": 4.13,
+        "speaker": "narrator",
+        "text": "Good morning, everyone, and welcome to the university library."
+      },
+      {
+        "start": 4.54,
+        "end": 11.78,
+        "speaker": "narrator",
+        "text": "I'm Helen Marsh, the head librarian, and I'd like to explain the new study room booking rules before your first week of classes."
+      },
+      {
+        "start": 12.45,
+        "end": 14.3,
+        "speaker": "narrator",
+        "text": "First, our opening hours."
+      },
+      {
+        "start": 14.64,
+        "end": 19.74,
+        "speaker": "narrator",
+        "text": "Last year the library stayed open until midnight on Tuesdays, but that has changed."
+      },
+      {
+        "start": 20.15,
+        "end": 27.05,
+        "speaker": "narrator",
+        "text": "For the new semester, late-night opening has moved to Thursday, so every Thursday you can study here until midnight."
+      },
+      {
+        "start": 27.44,
+        "end": 30.19,
+        "speaker": "narrator",
+        "text": "On Saturdays we close at six in the evening."
+      },
+      {
+        "start": 30.85,
+        "end": 32.48,
+        "speaker": "narrator",
+        "text": "Now, booking a space."
+      },
+      {
+        "start": 32.81,
+        "end": 37.2,
+        "speaker": "narrator",
+        "text": "You can reserve study spaces through the library app up to one week in advance."
+      },
+      {
+        "start": 37.6,
+        "end": 45.57,
+        "speaker": "narrator",
+        "text": "The group study tables on the ground floor are very popular during exam season, so you can book them for a maximum of two hours per day."
+      },
+      {
+        "start": 45.95,
+        "end": 55.05,
+        "speaker": "narrator",
+        "text": "The private study pods on the upper floor are designed for quiet individual work, and there the limit is longer: you can book a pod for up to three hours per day."
+      },
+      {
+        "start": 55.8,
+        "end": 61.13,
+        "speaker": "narrator",
+        "text": "If you don't arrive within fifteen minutes of your booking, the space is released to other students."
+      },
+      {
+        "start": 61.44,
+        "end": 65.83,
+        "speaker": "narrator",
+        "text": "Finally, food is not allowed in the pods, although drinks with a lid are fine."
+      },
+      {
+        "start": 66.09,
+        "end": 70.36,
+        "speaker": "narrator",
+        "text": "Enjoy your studies, and do ask at the help desk if you have any questions."
+      }
+    ]
+  }
+}

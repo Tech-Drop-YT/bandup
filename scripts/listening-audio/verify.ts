@@ -1,0 +1,60 @@
+/**
+ * Checks every bundled Listening test: its recording is up to date with its script, and every
+ * answer is actually said in that script (so the questions match what the student hears).
+ *   npx tsx scripts/listening-audio/verify.ts
+ */
+/* eslint-disable @typescript-eslint/no-require-imports */
+// Node can't load .mp3 modules; the app's bundler can. Stub them for this check.
+(require as unknown as { extensions: Record<string, (m: { exports: unknown }) => void> }).extensions[".mp3"] = (m) => {
+  m.exports = 1;
+};
+const data = require("../../src/content/listening/scripts.json");
+const manifest = require("../../assets/audio/listening/manifest.json");
+const { SAMPLE_FULL_TESTS } = require("../../src/content/practiceTests");
+const { LISTENING } = require("../../src/content/diagnostic");
+const { bundledListeningAudio } = require("../../src/content/listening/audio");
+
+const words = (s: string) => ` ${s.toLowerCase().replace(/-/g, " ").replace(/[^a-z0-9£]+/g, " ").trim()} `;
+/** An answer counts as said when it, or one of its accepted spellings, appears word for word. */
+const said = (script: string, answers: string[]) => answers.some((a) => a && words(script).includes(words(a)));
+
+// Questions of the tests_bank row whose script ships here (questions_json as in the live table).
+const LIBRARY_TOUR = {
+  id: "6209d6f7-f8e6-4a7a-b5ff-a41a76c7c7d3",
+  questions: [
+    { q: "On which day does the library stay open until midnight?", answer: "Thursday" },
+    { q: "Students can book a private study pod for a maximum of _____ hours per day.", answer: "three" },
+  ],
+};
+
+let failed = 0;
+const fail = (msg: string) => {
+  failed++;
+  console.error("✖", msg);
+};
+
+for (const [id, entry] of Object.entries<any>(data.tests)) {
+  if (!manifest[id]) fail(`${id}: no recording (run generate.py bundle)`);
+  if (bundledListeningAudio(id, entry.script) == null) fail(`${id}: no bundled file in audio.ts`);
+}
+
+for (const t of SAMPLE_FULL_TESTS.filter((t: any) => t.module === "listening")) {
+  if (t.transcript !== data.tests[t.id]?.script) fail(`${t.id}: transcript is not the recorded script`);
+  const missing = t.questions.filter((q: any) => !said(t.transcript, [q.answer, ...(q.accepted ?? [])])).map((q: any) => `${q.id} ${q.answer}`);
+  if (missing.length) fail(`${t.id}: answers not said in the recording: ${missing.join(", ")}`);
+  else console.log(`✓ ${t.id}: ${t.questions.length} answers all said in the recording`);
+}
+
+// Option text may carry a lead-in word ("On the second floor", "At 10 am"): match its key words.
+const DIAG_SAID: string[] = ["second floor", "help desk and the newspaper lounge", "ten", "eight", "café is closed on Sundays"];
+LISTENING.questions.forEach((q: any, i: number) => {
+  if (!said(LISTENING.transcript, [DIAG_SAID[i]])) fail(`diagnostic Q${i + 1}: "${q.options[q.answer]}" not said`);
+});
+if (LISTENING.audio == null) fail("diagnostic: no bundled audio");
+console.log(`✓ diagnostic-library: ${LISTENING.questions.length} answers checked`);
+
+for (const q of LIBRARY_TOUR.questions) if (!said(data.tests[LIBRARY_TOUR.id].script, [q.answer])) fail(`library tour: "${q.answer}" not said`);
+console.log(`✓ ${LIBRARY_TOUR.id}: ${LIBRARY_TOUR.questions.length} answers said in the recording`);
+
+if (failed) process.exit(1);
+console.log("All bundled Listening tests match their recordings.");

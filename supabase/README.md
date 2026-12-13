@@ -14,19 +14,31 @@ Supabase Dashboard -> SQL Editor -> New query. Paste and run each file, in this 
 6. `migrations/20261213000100_vault_legacy_fix.sql` (lets Mistake Vault saves work on a table left over from the older app)
 7. `migrations/20261213000200_listening_audio.sql` (public `listening-audio` bucket for Listening MP3s)
 
-### Human-voice Listening audio (ElevenLabs)
+### Human-voice Listening audio (Kokoro, free and open source)
 
-Run on your computer from the project folder (Node 18+). The keys stay on your computer and are never added to the app.
+Listening recordings are made with [Kokoro](https://github.com/thewh1teagle/kokoro-onnx), an open-source
+neural voice model (Apache-2.0). It runs on a laptop CPU, costs nothing and needs no API key.
+
+- **Tests that ship with the app** (Quick Band Check, the two sample tests, "University Library
+  Orientation Tour") already have MP3s in `assets/audio/listening/`, made from
+  `src/content/listening/scripts.json`. The app reads the same file, so the recording and the
+  questions can't drift apart. Nothing to upload.
+- **New Listening rows in `tests_bank`**: put the full tapescript in `passage_or_prompt` ("Name:" at
+  the start of a line for each speaker in a dialogue), then on your computer:
 
 ```bash
-SUPABASE_URL=https://<ref>.supabase.co \
-SUPABASE_SERVICE_ROLE_KEY=<service role key> \
-ELEVENLABS_API_KEY=<elevenlabs key> \
-node scripts/generate-listening-audio.mjs --missing --dry-run   # see what it would make
+python3 -m venv .venv-tts && .venv-tts/bin/pip install kokoro-onnx soundfile   # once; needs ffmpeg (brew install ffmpeg)
+mkdir -p ~/.cache/kokoro && (cd ~/.cache/kokoro && \
+  curl -LO https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.onnx && \
+  curl -LO https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin)
+SUPABASE_URL=https://<ref>.supabase.co SUPABASE_SERVICE_ROLE_KEY=<service role key> \
+  .venv-tts/bin/python scripts/listening-audio/generate.py supabase --missing --dry-run   # see what it would make
 # then without --dry-run; or --id <tests_bank id> for one test
 ```
 
-It reads each Listening test's script (content_json.transcript/script/..., else passage_or_prompt), voices "Name:" lines with two voices (ELEVENLABS_VOICE_A / ELEVENLABS_VOICE_B), uploads `listening-audio/<id>.mp3` and sets `tests_bank.audio_url`. The app preloads that MP3 and only uses the phone's AI voice when a test has none.
+It uploads `listening-audio/<id>.mp3` and sets `tests_bank.audio_url`. The app streams it (Play starts
+in a second or two) and only uses the phone's own voice when a test has no recording at all.
+After editing `scripts.json`, run `generate.py bundle` and `npx tsx scripts/listening-audio/verify.ts`.
 
 All five are idempotent: safe to re-run, they keep existing rows and seeded tests, and they
 upgrade tables created from the PRD schema (drops only `users.explanation_lang`).

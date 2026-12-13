@@ -5,6 +5,7 @@
  * Supabase as a test_id.
  */
 import type { Module, PracticeTest } from "@/lib/dashboard";
+import { listeningScriptFor, listeningSecondsFor } from "@/content/listening/audio";
 
 export type QuestionKind = "mcq" | "tfng" | "gap";
 
@@ -65,16 +66,8 @@ const LISTENING_TESTS: FullTest[] = [
     questionCount: 6,
     skill_tags: ["map_labelling", "detail_listening", "numbers_and_times"],
     timeLimitSeconds: 8 * 60,
-    audioSeconds: 75,
-    transcript:
-      "Good morning everyone, and welcome to the Riverside Wing of the city museum. My name is Clara and I'll be your guide today. " +
-      "The Riverside Wing opened in 2019 and it was designed by the architect Tomas Herrera. " +
-      "As you walk in, the gift shop is on your left and the cloakroom is straight ahead, next to the lifts. " +
-      "Please leave large bags in the cloakroom; lockers cost one pound, which you get back when you return the key. " +
-      "Our main exhibition, Rivers of Trade, is on the first floor. It shows how goods moved along the river for over three hundred years. " +
-      "On the second floor you will find the children's discovery zone, which is free for under twelves. " +
-      "Guided tours leave every forty-five minutes from the information desk, and the last tour starts at four fifteen. " +
-      "The café on the top floor has a terrace with views over the old harbour, but please note it closes at five, an hour before the museum.",
+    audioSeconds: listeningSecondsFor("sample-listening-riverside") ?? 60,
+    transcript: listeningScriptFor("sample-listening-riverside"),
     questions: [
       { id: "l1", kind: "mcq", prompt: "When did the Riverside Wing open?", options: ["2009", "2019", "2016"], answer: "2019", skill_tag: "numbers_and_times" },
       { id: "l2", kind: "gap", prompt: "The wing was designed by the architect Tomas ______.", answer: "Herrera", wordLimit: "ONE WORD ONLY", skill_tag: "spelling_names" },
@@ -93,19 +86,8 @@ const LISTENING_TESTS: FullTest[] = [
     questionCount: 6,
     skill_tags: ["form_completion", "spelling_names", "numbers_and_times"],
     timeLimitSeconds: 8 * 60,
-    audioSeconds: 70,
-    transcript:
-      "Receptionist: Hello, Westfield Sports Centre, how can I help?\n" +
-      "Daniel: Hi, I'd like to book a place on the beginners' swimming course.\n" +
-      "Receptionist: Of course. Can I take your name?\n" +
-      "Daniel: Yes, it's Daniel Okafor. That's O, K, A, F, O, R.\n" +
-      "Receptionist: Thank you. The beginners' course runs on Tuesday evenings from seven until eight, for eight weeks. " +
-      "The full course costs sixty-five pounds, but members get a twenty percent discount. Are you a member?\n" +
-      "Daniel: No, not yet.\n" +
-      "Receptionist: Then it's sixty-five. You'll need to bring your own towel and goggles; swimming caps are provided. " +
-      "And what's the best phone number for you?\n" +
-      "Daniel: It's oh seven nine three two, four four eight, one five six.\n" +
-      "Receptionist: Lovely. The first session is on the fourteenth of March. Please arrive ten minutes early to fill in a health form.",
+    audioSeconds: listeningSecondsFor("sample-listening-sports") ?? 60,
+    transcript: listeningScriptFor("sample-listening-sports"),
     questions: [
       { id: "s1", kind: "gap", prompt: "Surname: ______", answer: "Okafor", wordLimit: "ONE WORD ONLY", skill_tag: "spelling_names" },
       { id: "s2", kind: "mcq", prompt: "On which day does the course run?", options: ["Monday", "Tuesday", "Thursday"], answer: "Tuesday", skill_tag: "form_completion" },

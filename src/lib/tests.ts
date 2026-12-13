@@ -4,6 +4,7 @@
 import { useEffect, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
 import type { Module } from "@/lib/dashboard";
+import { listeningScriptFor, listeningSecondsFor } from "@/content/listening/audio";
 import { TFNG_CHOICES, part3ForTopic, isSampleId, sampleTest, type FullTest, type QuestionKind, type TestQuestion, type WritingTaskType } from "@/content/practiceTests";
 
 const DEFAULT_LIMIT: Record<Module, number> = { listening: 8 * 60, reading: 20 * 60, writing: 40 * 60, speaking: 14 * 60 };
@@ -74,9 +75,10 @@ export function testFromRow(row: Record<string, unknown>): FullTest {
     timeLimitSeconds: Number(row.time_limit_seconds) > 0 ? Number(row.time_limit_seconds) : DEFAULT_LIMIT[module],
     passageTitle: module === "reading" ? str(row.title) : undefined,
     passage: module === "reading" ? text.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean) : undefined,
-    transcript: module === "listening" ? listeningScript(content, text) : undefined,
+    // A row with only a one-line intro falls back to the script its bundled recording was made from.
+    transcript: module === "listening" ? (listeningScript(content, text) ?? listeningScriptFor(str(row.id))) : undefined,
     audioUrl: realUrl(row.audio_url ?? content.audio_url),
-    audioSeconds: 60,
+    audioSeconds: listeningSecondsFor(str(row.id)) ?? 60,
     questions,
     taskType: module === "writing" ? (["task1_academic", "task1_general", "task2"].includes(taskType) ? taskType : "task2") : undefined,
     prompt: module === "writing" ? text : undefined,

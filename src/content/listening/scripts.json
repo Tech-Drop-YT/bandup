@@ -1,0 +1,42 @@
+{
+  "_about": "Single source of truth for Listening scripts that ship with bundled MP3s. The app imports these scripts, and scripts/listening-audio/generate.py turns each one into assets/audio/listening/<file>.mp3. Edit a script here, then re-run the generator (it refuses to leave a stale MP3). 'say' rewrites words only for the voice (the app never shows it). 'voices' maps a speaker label ('Name:' at the start of a line) to a Kokoro voice; 'narrator' covers lines without a label.",
+  "tests": {
+    "diagnostic-library": {
+      "file": "diagnostic-library.mp3",
+      "lang": "en-gb",
+      "voices": {
+        "narrator": "bf_emma"
+      },
+      "script": "Welcome to the Central Library. On the ground floor you'll find the help desk and the newspaper lounge. The study desks and laptops are on the second floor, next to the quiet zone. The North Wing holds our rare books collection, which opens at ten every morning. Students can borrow up to eight books at a time, and laptops must be returned within four hours. The café is closed on Sundays, but vending machines are available on every floor."
+    },
+    "sample-listening-riverside": {
+      "file": "sample-listening-riverside.mp3",
+      "lang": "en-us",
+      "voices": {
+        "narrator": "af_heart"
+      },
+      "say": {
+        "2019": "twenty nineteen"
+      },
+      "script": "Good morning everyone, and welcome to the Riverside Wing of the city museum. My name is Clara and I'll be your guide today. The Riverside Wing opened in 2019 and it was designed by the architect Tomas Herrera. As you walk in, the gift shop is on your left and the cloakroom is straight ahead, next to the lifts. Please leave large bags in the cloakroom; lockers cost one pound, which you get back when you return the key. Our main exhibition, Rivers of Trade, is on the first floor. It shows how goods moved along the river for over three hundred years. On the second floor you will find the children's discovery zone, which is free for under twelves. Guided tours leave every forty-five minutes from the information desk, and the last tour starts at four fifteen. The café on the top floor has a terrace with views over the old harbour, but please note it closes at five, an hour before the museum."
+    },
+    "sample-listening-sports": {
+      "file": "sample-listening-sports.mp3",
+      "lang": "en-us",
+      "voices": {
+        "receptionist": "af_bella",
+        "daniel": "am_michael"
+      },
+      "script": "Receptionist: Hello, Westfield Sports Centre, how can I help?\nDaniel: Hi, I'd like to book a place on the beginners' swimming course.\nReceptionist: Of course. Can I take your name?\nDaniel: Yes, it's Daniel Okafor. That's O, K, A, F, O, R.\nReceptionist: Thank you. The beginners' course runs on Tuesday evenings from seven until eight, for eight weeks. The full course costs sixty-five pounds, but members get a twenty percent discount. Are you a member?\nDaniel: No, not yet.\nReceptionist: Then it's sixty-five. You'll need to bring your own towel and goggles; swimming caps are provided. And what's the best phone number for you?\nDaniel: It's oh seven nine three two, four four eight, one five six.\nReceptionist: Lovely. The first session is on the fourteenth of March. Please arrive ten minutes early to fill in a health form."
+    },
+    "6209d6f7-f8e6-4a7a-b5ff-a41a76c7c7d3": {
+      "file": "library-orientation-tour.mp3",
+      "lang": "en-gb",
+      "voices": {
+        "narrator": "bf_emma"
+      },
+      "title": "University Library Orientation Tour (tests_bank)",
+      "script": "Good morning, everyone, and welcome to the university library. I'm Helen Marsh, the head librarian, and I'd like to explain the new study room booking rules before your first week of classes.\nFirst, our opening hours. Last year the library stayed open until midnight on Tuesdays, but that has changed. For the new semester, late-night opening has moved to Thursday, so every Thursday you can study here until midnight. On Saturdays we close at six in the evening.\nNow, booking a space. You can reserve study spaces through the library app up to one week in advance. The group study tables on the ground floor are very popular during exam season, so you can book them for a maximum of two hours per day. The private study pods on the upper floor are designed for quiet individual work, and there the limit is longer: you can book a pod for up to three hours per day.\nIf you don't arrive within fifteen minutes of your booking, the space is released to other students. Finally, food is not allowed in the pods, although drinks with a lid are fine. Enjoy your studies, and do ask at the help desk if you have any questions."
+    }
+  }
+}

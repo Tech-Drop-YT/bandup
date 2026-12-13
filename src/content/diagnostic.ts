@@ -3,6 +3,10 @@
  * future Supabase Edge Function can share the same source of truth.
  */
 
+import { bundledListeningAudio, listeningScriptFor, listeningSecondsFor } from "@/content/listening/audio";
+
+const fmtLength = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+
 export type ChoiceQuestion = {
   prompt: string;
   options: string[];
@@ -13,20 +17,10 @@ export type ChoiceQuestion = {
 export const LISTENING = {
   title: "Listen to a library tour",
   subtitle: "Tap to play · no pause, no replay",
-  durationLabel: "1:30",
-  /**
-   * Bundled recording for the tour. Leave as null until the file is added to
-   * assets/audio/; the stage then simulates a 10-second clip so QA never blocks.
-   * Example: require("../../assets/audio/library-tour.mp3")
-   */
-  audio: null as number | null,
-  simulatedSeconds: 10,
-  transcript:
-    "Welcome to the Central Library. On the ground floor you'll find the help desk and the newspaper lounge. " +
-    "The study desks and laptops are on the second floor, next to the quiet zone. The North Wing holds our " +
-    "rare books collection, which opens at ten every morning. Students can borrow up to eight books at a time, " +
-    "and laptops must be returned within four hours. The café is closed on Sundays, but vending machines " +
-    "are available on every floor.",
+  durationLabel: fmtLength(listeningSecondsFor("diagnostic-library") ?? 30),
+  /** Bundled Kokoro recording of the script below (scripts/listening-audio/generate.py). */
+  audio: bundledListeningAudio("diagnostic-library") as number | null,
+  transcript: listeningScriptFor("diagnostic-library")!,
   questions: [
     {
       prompt: "Where are the study desks and laptops?",

@@ -1,4 +1,4 @@
--- BandUp 7: public bucket for Listening recordings (MP3s made by scripts/generate-listening-audio.mjs).
+-- BandUp 7: public bucket for Listening recordings (MP3s made by scripts/listening-audio/generate.py).
 --   listening-audio/<tests_bank id>.mp3   public read; only the service role (the script) writes.
 -- Safe to run more than once.
 
