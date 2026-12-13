@@ -22,33 +22,47 @@ export function testFromRow(row: Record<string, unknown>): FullTest {
   const text = str(row.passage_or_prompt);
   const content = (row.content_json && typeof row.content_json === "object" ? row.content_json : {}) as Record<string, unknown>;
 
+  // answers_json / explanations_json may be plain values by index, or objects like {id, answer}.
+  const byId = (list: unknown[], q: Record<string, unknown>, i: number): unknown => {
+    const hit = list.find((a) => a && typeof a === "object" && q.id != null && str((a as Record<string, unknown>).id) === str(q.id));
+    return hit ?? list[i];
+  };
+  const unwrap = (v: unknown, keys: string[]): unknown => {
+    if (!v || typeof v !== "object" || Array.isArray(v)) return v;
+    const o = v as Record<string, unknown>;
+    for (const k of keys) if (o[k] != null) return o[k];
+    return undefined;
+  };
+
   const questions: TestQuestion[] = rawQs.map((q, i) => {
     const o = (q && typeof q === "object" ? q : { prompt: q }) as Record<string, unknown>;
-    const options = Array.isArray(o.options) ? (o.options as unknown[]).map(str) : undefined;
-    const rawAnswer = o.answer ?? answers[i];
+    // "A. Tuesday" shows as "Tuesday"; the letter key still maps by position.
+    const options = Array.isArray(o.options) ? (o.options as unknown[]).map((x) => str(x).replace(/^\s*[A-Ha-h][.)]\s+/, "")) : undefined;
+    const rawAnswer = o.answer ?? o.correct_answer ?? unwrap(byId(answers, o, i), ["answer", "answers", "correct", "correct_answer", "value"]);
     const answerList = Array.isArray(rawAnswer) ? rawAnswer.map(str) : [str(rawAnswer)];
     let answer = answerList[0] ?? "";
     // An MCQ key may be an index or a letter (A-D).
     if (options && /^\d+$/.test(answer) && options[Number(answer)]) answer = options[Number(answer)];
-    if (options && /^[A-Ha-h]$/.test(answer)) answer = options[answer.toUpperCase().charCodeAt(0) - 65] ?? answer;
+    if (options && /^[A-Ha-h][.)]?$/.test(answer)) answer = options[answer.toUpperCase().charCodeAt(0) - 65] ?? answer;
     const typeRaw = str(o.type ?? o.kind).toLowerCase();
     let kind: QuestionKind = options?.length ? "mcq" : "gap";
     if (/tfng|true|ynng|yes/.test(typeRaw) || TFNG_CHOICES.some((c) => c.toLowerCase() === answer.toLowerCase())) kind = "tfng";
     if (kind === "tfng") answer = TFNG_CHOICES.find((c) => c.toLowerCase() === answer.toLowerCase()) ?? answer;
+    const explanation = o.explanation ?? unwrap(byId(explanations, o, i), ["explanation", "trap_explanation", "text", "reason"]);
     return {
       id: str(o.id) || `q${i + 1}`,
       kind,
       prompt: str(o.question ?? o.prompt ?? o.statement ?? o.text),
       options: kind === "mcq" ? options : undefined,
       answer,
-      accepted: answerList,
+      accepted: kind === "mcq" ? [answer] : answerList,
       wordLimit: str(o.word_limit ?? o.wordLimit) || undefined,
       skill_tag: str(o.skill_tag) || tags[0] || `${module}_general`,
-      explanation: str(o.explanation ?? explanations[i]) || undefined,
+      explanation: str(explanation) || undefined,
     };
   });
 
-  const taskType = str(row.task_type) as WritingTaskType;
+  const taskType = (str(row.task_type) || guessWritingTask(str(row.title), text)) as WritingTaskType;
   return {
     id: str(row.id),
     module,
@@ -70,6 +84,13 @@ export function testFromRow(row: Record<string, unknown>): FullTest {
     minWords: module === "writing" ? (taskType === "task2" ? 250 : 150) : undefined,
     speaking: module === "speaking" ? speakingFromRow(text, rawQs, row.content_json) : undefined,
   };
+}
+
+/** Older seed rows have no task_type: tell Task 1 (report or letter) from Task 2 by the wording. */
+function guessWritingTask(title: string, prompt: string): WritingTaskType {
+  const all = `${title} ${prompt}`;
+  if (!/task\s*1/i.test(title) && !/\b(chart|graph|table|diagram|maps?|process)\b.*\b(shows?|illustrates?|compares?|displays?|gives?)\b/i.test(prompt)) return "task2";
+  return /write a letter|dear\b|letter to/i.test(all) ? "task1_general" : "task1_academic";
 }
 
 /**
