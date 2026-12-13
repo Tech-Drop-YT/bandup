@@ -22,7 +22,19 @@ export type PracticeTest = {
   questionCount: number;
   skill_tags: string[];
 };
-export type RoadmapTask = { title: string; module: Module; minutes: number; testId?: string };
+export type RoadmapTask = {
+  /** Short 2-3 word label shown beside the path node (short_title). */
+  title: string;
+  module: Module;
+  minutes: number;
+  testId?: string;
+  /** Popover heading: the improvement goal, e.g. "Improve T/F/Not Given Accuracy". */
+  goal?: string;
+  /** One personalised line: what this fixes for this student. */
+  focusReason?: string;
+  taskCount?: number;
+  skillTag?: string;
+};
 
 type DashboardData = {
   attempts: Attempt[];
@@ -49,11 +61,21 @@ function asModule(v: unknown): Module {
 function toTask(raw: unknown): RoadmapTask | null {
   if (!raw || typeof raw !== "object") return null;
   const r = raw as Record<string, unknown>;
-  const title = (r.title ?? r.name ?? r.label) as string | undefined;
+  const title = (r.short_title ?? r.title ?? r.name ?? r.label) as string | undefined;
   if (!title) return null;
-  const minutes = Number(r.minutes ?? r.duration_minutes ?? r.duration ?? 5);
+  const minutes = Number(r.duration_min ?? r.minutes ?? r.duration_minutes ?? r.duration ?? 5);
   const testId = (r.test_id ?? r.testId) as string | undefined;
-  return { title, module: asModule(r.module ?? r.skill), minutes: Number.isFinite(minutes) ? minutes : 5, testId: testId || undefined };
+  const count = Number(r.task_count);
+  return {
+    title: String(r.short_title ?? title),
+    module: asModule(r.module ?? r.skill),
+    minutes: Number.isFinite(minutes) ? minutes : 5,
+    testId: testId || undefined,
+    goal: (r.goal as string) || undefined,
+    focusReason: (r.focus_reason as string) || undefined,
+    taskCount: Number.isFinite(count) && count > 0 ? count : undefined,
+    skillTag: (r.skill_tag as string) || undefined,
+  };
 }
 
 async function loadDashboard(userId: string): Promise<DashboardData> {
@@ -76,7 +98,7 @@ async function loadDashboard(userId: string): Promise<DashboardData> {
       .eq("user_id", userId)
       .gt("total_attempts", 0)
       .order("accuracy_percent", { ascending: true })
-      .limit(3),
+      .limit(8),
     sb
       .from("tests_bank")
       .select("id, module, title, difficulty, test_type, questions_json, skill_tags")

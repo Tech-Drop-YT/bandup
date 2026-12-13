@@ -1,11 +1,11 @@
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View, useWindowDimensions, type ScrollViewInstance } from "react-native";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path, SvgXml } from "react-native-svg";
-import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
+import Animated, { Easing, FadeIn, FadeOut, runOnJS, useAnimatedProps, useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from "react-native-reanimated";
 import { Button } from "@/components/Button";
 import { Tap } from "@/components/Tap";
 import { KiloHead } from "@/components/mascot/KiloHead";
@@ -14,7 +14,8 @@ import { HOME_ICONS } from "@/components/tabs/tabIcons";
 import { icon, type PathIcon } from "@/components/tabs/pathIcons";
 import { humanizeTag, useDashboard, type Module, type RoadmapTask, type Weakness } from "@/lib/dashboard";
 import { useAuthStore } from "@/store/useAuthStore";
-import { todayKey, useRoadmapStore } from "@/store/useRoadmapStore";
+import { dayKeyFor, useRoadmapStore } from "@/store/useRoadmapStore";
+import { useTodayRoadmap } from "@/lib/personalize";
 import { openTest } from "@/components/test/TestRow";
 import { firstSample } from "@/content/practiceTests";
 import { useDiagnosticStore } from "@/store/useDiagnosticStore";
@@ -31,9 +32,9 @@ const SKILL_BADGES: { module: Module; color: string }[] = [
 
 /** Used until today's daily roadmap exists in Supabase. */
 const DEFAULT_TASKS: RoadmapTask[] = [
-  { title: "T/F/Not Given drill", module: "reading", minutes: 5, testId: "sample-reading-microclimates" },
-  { title: "Riverside Wing tour", module: "listening", minutes: 10, testId: "sample-listening-riverside" },
-  { title: "Part 2: Cue card", module: "speaking", minutes: 10, testId: "sample-speaking-journeys" },
+  { title: "T/F/NG Drill", module: "reading", minutes: 10, testId: "sample-reading-microclimates", goal: "Improve True/False/Not Given Accuracy", focusReason: "The question type that costs most students the most marks", taskCount: 7 },
+  { title: "Wing Tour", module: "listening", minutes: 8, testId: "sample-listening-riverside", goal: "Catch Details in a Guided Tour", focusReason: "Practise map and number questions from a museum tour", taskCount: 6 },
+  { title: "Cue Card", module: "speaking", minutes: 12, testId: "sample-speaking-journeys", goal: "Speak for 2 Minutes Without Stopping", focusReason: "A full Part 1-3 interview with your AI examiner", taskCount: 3 },
 ];
 
 const GOLD = "#F5B700";
@@ -49,9 +50,10 @@ type PathNode =
 
 /** Path geometry, in px inside the path container (x scales with the screen width from a 390 design). */
 const CHECK_Y = 76;
-const DIVIDER_Y = 186;
-const FIRST_TASK_Y = 286;
-const ROW_PITCH = 124;
+const DIVIDER_Y = 196;
+const FIRST_TASK_Y = 310;
+/** +28px over the first version so nodes, labels and the track have room to breathe. */
+const ROW_PITCH = 152;
 const NODE = 88;
 const LEFT_X = 117;
 const RIGHT_X = 268;
@@ -64,8 +66,9 @@ export default function HomeTab() {
   const user = useAuthStore((s) => s.user);
   const local = useOnboardingStore();
   const localScores = useDiagnosticStore((s) => s.scores);
-  const { roadmap, roadmapDone, weaknesses, attempts, loading, reload } = useDashboard();
-  const doneToday = useRoadmapStore((s) => s.done[todayKey()]);
+  const { roadmap, roadmapDone, weaknesses, attempts, tests: bankTests, loading, reload } = useDashboard();
+  const dayKey = dayKeyFor(user?.id);
+  const doneToday = useRoadmapStore((s) => s.done[dayKey]);
   const scrollRef = useRef<ScrollViewInstance>(null);
   const [pathTop, setPathTop] = useState(0);
   const [open, setOpen] = useState<number | null>(null);
@@ -75,7 +78,11 @@ export default function HomeTab() {
   const daysLeft = examDate ? daysUntil(examDate) : null;
   const streak = profile?.streak_count ?? 0;
   const name = profile?.full_name ?? (user?.user_metadata?.full_name as string | undefined) ?? user?.email ?? "";
-  const tasks = (roadmap.length ? roadmap : DEFAULT_TASKS).slice(0, 3);
+  // Saved on the account (survives logout/login), or just taken on this phone.
+  const diagnostic = (profile?.diagnostic_scores as Partial<Record<Module, number>> | null | undefined) ?? localScores ?? null;
+  const checkDoneEarly = localScores != null || profile?.diagnostic_completed_at != null || attempts.some((a) => a.mode === "diagnostic");
+  // Today's personalised plan: saved in daily_roadmap (or on the phone), generated once per day.
+  const tasks = useTodayRoadmap(user?.id ?? null, roadmap, checkDoneEarly && !loading, { attempts, weaknesses, tests: bankTests, diagnostic }, DEFAULT_TASKS).slice(0, 3);
   // Saved on the account (survives logout/login), or just taken on this phone.
   const checkDone = localScores != null || profile?.diagnostic_completed_at != null || attempts.some((a) => a.mode === "diagnostic");
 
@@ -98,6 +105,53 @@ export default function HomeTab() {
   );
   const pathHeight = centers[centers.length - 1].y + NODE / 2 + 16;
   const focus = focusText(weaknesses, tasks, checkDone);
+
+  // ---- Live progression: pop the finished node, draw its track, run Kilo to the next node ----
+  const activeIndex = nodes.findIndex((n) => n.state === "active");
+  const doneCount = activeIndex < 0 ? nodes.length : activeIndex;
+  const seen = useRoadmapStore((s) => s.seen[dayKey]);
+  const markSeen = useRoadmapStore((s) => s.markSeen);
+  const [run, setRun] = useState<{ from: number; to: number } | null>(null);
+  const pop = useSharedValue(1);
+  const draw = useSharedValue(0);
+  const glide = useSharedValue(0);
+  const hop = useSharedValue(0);
+
+  const endRun = useCallback(() => {
+    setRun(null);
+    markSeen(dayKey, doneCount);
+  }, [markSeen, dayKey, doneCount]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (loading || run) return;
+      // First visit after finishing only the Quick Band Check still gets the celebration.
+      const prev = seen ?? (doneCount === 1 ? 0 : doneCount);
+      if (doneCount > prev && doneCount >= 1 && doneCount < nodes.length) {
+        const from = doneCount - 1;
+        setRun({ from, to: doneCount });
+        pop.value = withSequence(withTiming(0.86, { duration: 120 }), withSpring(1.14, { damping: 6 }), withTiming(1, { duration: 160 }));
+        draw.value = 0;
+        draw.value = withTiming(1, { duration: 700, easing: Easing.out(Easing.cubic) });
+        glide.value = 0;
+        glide.value = withSequence(
+          withTiming(0, { duration: 350 }),
+          withTiming(1, { duration: 1100, easing: Easing.inOut(Easing.cubic) }, (finished) => {
+            if (!finished) return;
+            hop.value = withSequence(withTiming(-14, { duration: 140 }), withSpring(0, { damping: 5 }, (f) => {
+              if (f) runOnJS(endRun)();
+            }));
+          }),
+        );
+      } else if (seen !== doneCount) {
+        markSeen(dayKey, doneCount);
+      }
+    }, [loading, run, seen, doneCount, nodes.length, pop, draw, glide, hop, endRun, markSeen, dayKey]),
+  );
+
+  const runFrom = run ? centers[run.from] : null;
+  const runTo = run ? centers[run.to] : null;
+  const popStyle = useAnimatedStyle(() => ({ transform: [{ scale: pop.value }] }));
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
@@ -168,6 +222,7 @@ export default function HomeTab() {
               );
             })}
           </Svg>
+          {runFrom && runTo ? <DrawnSegment from={runFrom} to={runTo} progress={draw} width={width} height={pathHeight} /> : null}
 
           {/* Section divider (its label hides the track behind it) */}
           <View style={[styles.divider, { top: DIVIDER_Y }]} pointerEvents="none">
@@ -183,7 +238,9 @@ export default function HomeTab() {
               return (
                 <View key="check" style={[styles.checkWrap, { left: c.x - 100, top: c.y - 56 }]}>
                   <Tap onPress={onPress} accessibilityRole="button" accessibilityLabel="Quick Band Check" hitSlop={4}>
-                    <CheckNode state={node.state} />
+                    <Animated.View style={run?.from === 0 ? popStyle : undefined}>
+                      <CheckNode state={node.state} />
+                    </Animated.View>
                   </Tap>
                   <Text style={styles.checkLabel}>Quick Band Check</Text>
                 </View>
@@ -200,7 +257,9 @@ export default function HomeTab() {
                   accessibilityLabel={`${title}, ${sub}${node.state === "locked" ? ", locked" : ""}`}
                   style={{ position: "absolute", left: c.x - NODE / 2, top: c.y - NODE / 2 }}
                 >
-                  <RoundNode node={node} />
+                  <Animated.View style={run?.from === i ? popStyle : undefined}>
+                    <RoundNode node={node} />
+                  </Animated.View>
                 </Tap>
                 <View
                   pointerEvents="none"
@@ -217,7 +276,7 @@ export default function HomeTab() {
                     {sub}
                   </Text>
                 </View>
-                {node.state === "active" ? (
+                {node.state === "active" && !run ? (
                   <View pointerEvents="none" style={{ position: "absolute", left: c.x + 14, top: c.y + 8 }}>
                     <KiloHead width={48} />
                   </View>
@@ -227,6 +286,8 @@ export default function HomeTab() {
           })}
 
           {/* Kilo + "Start here!" beside the Quick Band Check while it is the active step */}
+          {runFrom && runTo ? <RunningKilo from={runFrom} to={runTo} glide={glide} hop={hop} /> : null}
+
           {nodes[0].state === "active" ? (
             <View style={[styles.kiloGroup, { left: Math.max(12, centers[0].x - 56 - 118) }]} pointerEvents="none">
               <View style={styles.tip}>
@@ -252,6 +313,66 @@ export default function HomeTab() {
         </View>
       </ScrollView>
     </View>
+  );
+}
+
+const AnimatedPath = Animated.createAnimatedComponent(Path);
+
+type Pt = { x: number; y: number };
+
+/** Point on the same cubic curve the track uses between two nodes. */
+function curvePoint(t: number, a: Pt, b: Pt): Pt {
+  "worklet";
+  const mid = (a.y + b.y) / 2;
+  const u = 1 - t;
+  const x = u * u * u * a.x + 3 * u * u * t * a.x + 3 * u * t * t * b.x + t * t * t * b.x;
+  const y = u * u * u * a.y + 3 * u * u * t * mid + 3 * u * t * t * mid + t * t * t * b.y;
+  return { x, y };
+}
+
+function curveLength(a: Pt, b: Pt): number {
+  let len = 0;
+  let prev = a;
+  for (let i = 1; i <= 24; i++) {
+    const p = curvePoint(i / 24, a, b);
+    len += Math.hypot(p.x - prev.x, p.y - prev.y);
+    prev = p;
+  }
+  return len;
+}
+
+/** Solid blue stroke drawing itself over the dashed track from the finished node to the next. */
+function DrawnSegment({ from, to, progress, width, height }: { from: Pt; to: Pt; progress: { value: number }; width: number; height: number }) {
+  const len = curveLength(from, to);
+  const mid = (from.y + to.y) / 2;
+  const props = useAnimatedProps(() => ({ strokeDashoffset: len * (1 - progress.value) }));
+  return (
+    <Svg width={width} height={height} style={StyleSheet.absoluteFill} pointerEvents="none">
+      <AnimatedPath
+        d={`M${from.x} ${from.y} C${from.x} ${mid} ${to.x} ${mid} ${to.x} ${to.y}`}
+        stroke={TRACK_DONE}
+        strokeWidth={5}
+        strokeLinecap="round"
+        fill="none"
+        strokeDasharray={`${len} ${len}`}
+        animatedProps={props}
+      />
+    </Svg>
+  );
+}
+
+/** Kilo running along the track to the next node, then a little landing bounce. */
+function RunningKilo({ from, to, glide, hop }: { from: Pt; to: Pt; glide: { value: number }; hop: { value: number } }) {
+  const style = useAnimatedStyle(() => {
+    const p = curvePoint(glide.value, from, to);
+    // A small bob while running.
+    const bob = Math.sin(glide.value * Math.PI * 6) * 4 * (glide.value > 0 && glide.value < 1 ? 1 : 0);
+    return { transform: [{ translateX: p.x + 14 }, { translateY: p.y + 8 + bob + hop.value }, { rotate: `${(to.x - from.x > 0 ? 1 : -1) * 6 * Math.sin(glide.value * Math.PI)}deg` }] };
+  });
+  return (
+    <Animated.View pointerEvents="none" style={[{ position: "absolute", left: 0, top: 0 }, style]}>
+      <KiloHead width={48} />
+    </Animated.View>
   );
 }
 
@@ -342,14 +463,17 @@ function RoundNode({ node }: { node: Exclude<PathNode, { kind: "check" }> }) {
 function Popover({ node, taskIndex, x, top, width, onClose }: { node: PathNode; taskIndex: number; x: number; top: number; width: number; onClose: () => void }) {
   const locked = node.state === "locked";
   let title: string, sub: string, go: () => void;
+  let reason: string | null = null;
   if (node.kind === "check") {
     title = "Quick Band Check";
     sub = "4 tasks · 15 min";
     go = () => router.push("/diagnostic");
   } else if (node.kind === "task") {
-    title = node.task.title;
-    sub = `${MODULE_LABEL[node.task.module]} · ${node.task.minutes} min`;
     const task = node.task;
+    // Inside the popover: the goal and why it matters for this student, not the short path label.
+    title = task.goal ?? task.title;
+    reason = task.focusReason ?? `${MODULE_LABEL[task.module]} practice picked for today`;
+    sub = `${task.taskCount ?? 1} ${(task.taskCount ?? 1) === 1 ? "task" : "tasks"} · ${task.minutes} min`;
     // Opens the task's own test; finishing it marks this node done on the path.
     go = () => openTest(task.module, task.testId ?? firstSample(task.module).id, taskIndex);
   } else {
@@ -371,6 +495,7 @@ function Popover({ node, taskIndex, x, top, width, onClose }: { node: PathNode; 
             ))}
           </View>
         ) : null}
+        {reason ? <Text style={styles.popReason}>{reason}</Text> : null}
         <Text style={[styles.popSub, node.kind === "check" && { textAlign: "center" }]}>{sub}</Text>
         <Button
           label={locked ? "Locked" : node.state === "done" && node.kind !== "trophy" ? "Practice again" : "Start"}
@@ -456,6 +581,7 @@ const styles = StyleSheet.create({
     elevation: 10,
   },
   popTitle: { fontFamily: fonts.heading, fontSize: 18, lineHeight: 22, color: colors.ink },
+  popReason: { fontFamily: fonts.bodyMedium, fontSize: 14, lineHeight: 20, color: colors.textBody },
   popSub: { fontFamily: fonts.body, fontSize: 14, lineHeight: 20, color: colors.textSecondary },
   badges: { flexDirection: "row", gap: 8 },
   badge: { flex: 1, height: 36, borderRadius: 10, alignItems: "center", justifyContent: "center" },

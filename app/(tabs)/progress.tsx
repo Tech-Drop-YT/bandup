@@ -142,7 +142,7 @@ export default function ProgressTab() {
               <Text style={styles.cardTitle}>Top weaknesses to fix</Text>
               {weaknesses.length ? (
                 <View style={{ gap: 8 }}>
-                  {weaknesses.map((w) => (
+                  {weaknesses.slice(0, 3).map((w) => (
                     <View key={w.skill_tag} style={styles.weakItem}>
                       <View style={[styles.weakTile, { backgroundColor: SKILL[w.module].tile }]}>
                         <SvgXml xml={SKILL[w.module].icon} width={18} height={18} />

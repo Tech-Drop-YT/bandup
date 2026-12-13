@@ -4,8 +4,9 @@
  * Every call keeps a copy in useReportStore so the report opens even when saving fails
  * (no .env, offline, or no trial/Pro while the paywall is paused).
  */
+import { File } from "expo-file-system";
 import { getSupabase } from "@/lib/supabase";
-import { BackendError, evaluateSpeaking, evaluateWriting, type SpeakingAnswer, type SpeakingReport, type WritingReport } from "@/lib/backend";
+import { BackendError, FUNCTION_TIMEOUT_MS, withTimeout, evaluateSpeaking, evaluateWriting, type SpeakingAnswer, type SpeakingReport, type WritingReport } from "@/lib/backend";
 import { writingPrecheck, countWords, type ObjectiveResult } from "@/lib/tests";
 import { isSampleId, type FullTest } from "@/content/practiceTests";
 import { useAuthStore } from "@/store/useAuthStore";
@@ -96,20 +97,33 @@ function zeroWriting(wordCount: number, reason: string, message: string): Writin
 }
 
 /** Anti-gaming pre-check, then the evaluate-writing Edge Function. Throws BackendError when scoring fails. */
-export async function submitWriting(test: FullTest, essay: string, timeSpent: number, mode: AttemptMode = "practice"): Promise<{ reportId: string; data: WritingReport }> {
+export async function submitWriting(
+  test: FullTest,
+  essay: string,
+  timeSpent: number,
+  mode: AttemptMode = "practice",
+  onStatus?: (status: string) => void,
+): Promise<{ reportId: string; data: WritingReport }> {
   const check = writingPrecheck(essay);
   let data: WritingReport;
   if (!check.ok) {
     data = zeroWriting(countWords(essay), check.reason, check.message);
   } else {
-    data = await evaluateWriting({
-      task_type: test.taskType ?? "task2",
-      essay,
-      prompt_text: test.prompt,
-      test_id: dbTestId(test) ?? undefined,
-      mode,
-      time_spent_seconds: Math.round(timeSpent),
-    });
+    const since = new Date(Date.now() - 30_000).toISOString();
+    try {
+      data = await evaluateWriting({
+        task_type: test.taskType ?? "task2",
+        essay,
+        prompt_text: test.prompt,
+        test_id: dbTestId(test) ?? undefined,
+        mode,
+        time_spent_seconds: Math.round(timeSpent),
+      });
+    } catch (e) {
+      const recovered = await recoverOnTimeout(e, "writing", since, onStatus);
+      if (recovered?.kind !== "writing") throw e;
+      return { reportId: recovered.data.attempt_id ?? localId("writing"), data: { ...recovered.data } };
+    }
   }
   const reportId = data.attempt_id ?? localId("writing");
   useReportStore.getState().put(reportId, {
@@ -125,20 +139,79 @@ export async function submitWriting(test: FullTest, essay: string, timeSpent: nu
   return { reportId, data };
 }
 
+/** Reads a local recording. expo-file-system first (reliable on Android), fetch() as a fallback. */
+async function readFileBytes(uri: string): Promise<ArrayBuffer> {
+  try {
+    return await new File(uri).arrayBuffer();
+  } catch (e) {
+    console.warn("[attempts] File.arrayBuffer failed, trying fetch", e);
+    return await (await fetch(uri)).arrayBuffer();
+  }
+}
+
 /** Uploads one .m4a recording to the private speaking-recordings bucket. Returns its object path. */
 export async function uploadRecording(uri: string, session: string, name: string): Promise<string> {
   const sb = getSupabase();
   const userId = useAuthStore.getState().user?.id;
   if (!sb || !userId) throw new BackendError("not_configured", "Sign in to have your Speaking scored.");
   const path = `${userId}/${session}/${name}.m4a`;
-  const body = await (await fetch(uri)).arrayBuffer();
-  const { error } = await sb.storage.from("speaking-recordings").upload(path, body, { contentType: "audio/mp4", upsert: true });
-  if (error) throw new BackendError("upload_failed", "Couldn't upload your recording. Check your connection and try again.");
-  return path;
+  const started = Date.now();
+  try {
+    const body = await withTimeout(readFileBytes(uri), 10_000, "Reading your recording");
+    const { error } = await withTimeout(
+      sb.storage.from("speaking-recordings").upload(path, body, { contentType: "audio/mp4", upsert: true }),
+      FUNCTION_TIMEOUT_MS,
+      "Uploading your recording",
+    );
+    if (error) {
+      console.error(`[attempts] upload ${path} failed`, error.message);
+      throw new BackendError("upload_failed", "Couldn't upload your recording. Check your connection and try again.");
+    }
+    console.log(`[attempts] uploaded ${path} (${body.byteLength} bytes) in ${Date.now() - started} ms`);
+    return path;
+  } catch (e) {
+    if (!(e instanceof BackendError)) console.error(`[attempts] upload ${path} threw`, e);
+    throw e instanceof BackendError ? e : new BackendError("upload_failed", "Couldn't upload your recording. Check your connection and try again.");
+  }
+}
+
+/**
+ * After a scoring call times out, the Edge Function usually still finishes and saves the attempt.
+ * Polls user_attempts for a row of this module created since `sinceIso` (up to ~60 s).
+ */
+export async function recoverAttempt(module: "writing" | "speaking", sinceIso: string, onTick?: (secondsWaited: number) => void): Promise<string | null> {
+  const sb = getSupabase();
+  const userId = useAuthStore.getState().user?.id;
+  if (!sb || !userId) return null;
+  const started = Date.now();
+  while (Date.now() - started < 60_000) {
+    await new Promise((r) => setTimeout(r, 4000));
+    onTick?.(Math.round((Date.now() - started) / 1000));
+    const { data, error } = await sb
+      .from("user_attempts")
+      .select("id")
+      .eq("user_id", userId)
+      .eq("module", module)
+      .gte("created_at", sinceIso)
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (error) console.warn("[attempts] recover", error.message);
+    if (data?.id) {
+      console.log(`[attempts] recovered ${module} attempt ${data.id}`);
+      return data.id as string;
+    }
+  }
+  return null;
 }
 
 /** Scores a full 3-part Speaking test (uses one speaking credit; refunded by the server if no speech is heard). */
-export async function submitSpeaking(test: FullTest, responses: SpeakingAnswer[], timeSpent: number): Promise<{ reportId: string; data: SpeakingReport }> {
+export async function submitSpeaking(
+  test: FullTest,
+  responses: SpeakingAnswer[],
+  timeSpent: number,
+  onStatus?: (status: string) => void,
+): Promise<{ reportId: string; data: SpeakingReport }> {
   const total = responses.reduce((a, r) => a + (r.duration_seconds ?? 0), 0);
   let data: SpeakingReport;
   if (total < 3) {
@@ -153,12 +226,28 @@ export async function submitSpeaking(test: FullTest, responses: SpeakingAnswer[]
       vault_items: [],
     };
   } else {
-    data = await evaluateSpeaking({ mode: "full_exam", responses, test_id: dbTestId(test) ?? undefined, time_spent_seconds: Math.round(timeSpent) });
+    const since = new Date(Date.now() - 30_000).toISOString();
+    try {
+      data = await evaluateSpeaking({ mode: "full_exam", responses, test_id: dbTestId(test) ?? undefined, time_spent_seconds: Math.round(timeSpent) });
+    } catch (e) {
+      const recovered = await recoverOnTimeout(e, "speaking", since, onStatus);
+      void useAuthStore.getState().refreshProfile();
+      if (recovered?.kind !== "speaking") throw e;
+      return { reportId: recovered.data.attempt_id ?? localId("speaking"), data: recovered.data };
+    }
     void useAuthStore.getState().refreshProfile();
   }
   const reportId = data.attempt_id ?? localId("speaking");
   useReportStore.getState().put(reportId, { kind: "speaking", title: test.title, testId: test.id, data, saved: data.attempt_id != null, createdAt: new Date().toISOString() });
   return { reportId, data };
+}
+
+/** On a timeout, waits for the attempt the Edge Function saves anyway and opens it as a report. */
+async function recoverOnTimeout(e: unknown, module: "writing" | "speaking", since: string, onStatus?: (status: string) => void): Promise<Report | null> {
+  if (!(e instanceof BackendError) || e.code !== "timeout") return null;
+  onStatus?.("Still scoring… waiting for your result");
+  const id = await recoverAttempt(module, since, (s) => onStatus?.(`Still scoring… ${s}s`));
+  return id ? loadReport(id) : null;
 }
 
 /** Official IELTS overall rounding. */

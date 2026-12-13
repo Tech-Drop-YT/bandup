@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
 import type { Module } from "@/lib/dashboard";
-import { TFNG_CHOICES, isSampleId, sampleTest, type FullTest, type QuestionKind, type TestQuestion, type WritingTaskType } from "@/content/practiceTests";
+import { TFNG_CHOICES, part3ForTopic, isSampleId, sampleTest, type FullTest, type QuestionKind, type TestQuestion, type WritingTaskType } from "@/content/practiceTests";
 
 const DEFAULT_LIMIT: Record<Module, number> = { listening: 8 * 60, reading: 20 * 60, writing: 40 * 60, speaking: 14 * 60 };
 
@@ -67,17 +67,26 @@ export function testFromRow(row: Record<string, unknown>): FullTest {
     prompt: module === "writing" ? text : undefined,
     imageUrl: str(row.image_url) || null,
     minWords: module === "writing" ? (taskType === "task2" ? 250 : 150) : undefined,
-    speaking: module === "speaking" ? speakingFromRow(text, rawQs) : undefined,
+    speaking: module === "speaking" ? speakingFromRow(text, rawQs, row.content_json) : undefined,
   };
 }
 
-function speakingFromRow(text: string, rawQs: unknown[]): FullTest["speaking"] {
-  const qs = rawQs.map((q) => (q && typeof q === "object" ? str((q as Record<string, unknown>).question ?? (q as Record<string, unknown>).prompt) : str(q)));
+function speakingFromRow(text: string, rawQs: unknown[], content: unknown): FullTest["speaking"] {
+  const c = (content && typeof content === "object" ? content : {}) as Record<string, unknown>;
+  const list = (v: unknown) => (Array.isArray(v) ? v.map((x) => (x && typeof x === "object" ? str((x as Record<string, unknown>).question ?? (x as Record<string, unknown>).prompt) : str(x))).filter(Boolean) : []);
+  const items = rawQs.map((q) => (q && typeof q === "object" ? (q as Record<string, unknown>) : { question: q }));
+  const byPart = (p: number) => items.filter((q) => Number(q.part) === p).map((q) => str(q.question ?? q.prompt)).filter(Boolean);
+  const untagged = items.filter((q) => q.part == null).map((q) => str(q.question ?? q.prompt)).filter(Boolean);
   const lines = text.split("\n").map((l) => l.replace(/^[-•*]\s*/, "").trim()).filter(Boolean);
+  const cue = (c.cue_card ?? c.cueCard) as Record<string, unknown> | undefined;
+  const topic = str(cue?.topic) || byPart(2)[0] || lines[0] || "Describe a person who has influenced you.";
+  const points = list(cue?.points).length ? list(cue?.points) : lines.slice(1, 5).length ? lines.slice(1, 5) : ["what it is", "when it happened", "who was involved", "and explain why it matters to you"];
+  const part1 = list(c.part1).length ? list(c.part1) : byPart(1).length ? byPart(1) : untagged.slice(0, 3);
+  const part3 = list(c.part3).length ? list(c.part3) : byPart(3).length ? byPart(3) : untagged.slice(3);
   return {
-    part1: qs.slice(0, 3).length ? qs.slice(0, 3) : ["Tell me about where you live.", "What do you do in your free time?", "Do you like reading? Why?"],
-    cueCard: { topic: lines[0] ?? "Describe a person who has influenced you.", points: lines.slice(1, 5).length ? lines.slice(1, 5) : ["who the person is", "how you know them", "what they did", "and explain why they influenced you"] },
-    part3: qs.slice(3).length ? qs.slice(3) : ["Why do some people become role models?", "Do celebrities have a responsibility to behave well?", "How do role models differ between generations?"],
+    part1: part1.length ? part1.slice(0, 4) : ["Where do you live, and what do you like about it?", "What do you usually do in your free time?", "Do you prefer mornings or evenings? Why?"],
+    cueCard: { topic, points },
+    part3: part3.length ? part3.slice(0, 4) : part3ForTopic(topic),
   };
 }
 

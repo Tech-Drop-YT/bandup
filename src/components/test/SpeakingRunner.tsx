@@ -7,10 +7,12 @@ import { ExamTextInput } from "@/components/ExamTextInput";
 import { Tap } from "@/components/Tap";
 import { KiloPrompt } from "@/components/diagnostic/QuestionBlock";
 import { MicIcon } from "@/components/diagnostic/bandCheckIcons";
-import type { FullTest } from "@/content/practiceTests";
-import { getPart3Questions, type SpeakingAnswer } from "@/lib/backend";
+import { part3ForTopic, type FullTest } from "@/content/practiceTests";
+import { ProgressCard } from "./ProgressCard";
+import { getPart3Questions, withTimeout, type SpeakingAnswer } from "@/lib/backend";
 import { uploadRecording } from "@/lib/attempts";
 import { PAYWALL_ENABLED } from "@/config/flags";
+import { resetPlaybackRouting } from "@/lib/audioMode";
 import { colors, fonts } from "@/theme/tokens";
 import { TestShell, confirmLeave, fmtClock, useCountdown } from "./TestShell";
 
@@ -98,6 +100,7 @@ export function SpeakingRunner({ test, mode = "practice", credits, onSubmit, onE
   const [notes, setNotes] = useState("");
   const [part3, setPart3] = useState<string[]>(script.part3);
   const [hasAnswer, setHasAnswer] = useState(false);
+  const [loadStep, setLoadStep] = useState(0);
   const clips = useRef<Clip[]>([]);
   const session = useRef(`${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`);
   const startedAt = useRef(0);
@@ -116,11 +119,20 @@ export function SpeakingRunner({ test, mode = "practice", credits, onSubmit, onE
 
   const finish = useCallback(async () => {
     setStep({ stage: "finishing" });
-    const answers: SpeakingAnswer[] = [];
-    for (const c of clips.current) {
-      const path = await c.path;
-      answers.push({ part: c.part, question: c.question, audio_path: path ?? undefined, duration_seconds: c.duration, mime_type: "audio/mp4" });
-    }
+    setLoadStep(0);
+    void resetPlaybackRouting();
+    // Every upload has its own timeout; this caps the whole wait as well.
+    const paths = await withTimeout(Promise.all(clips.current.map((c) => c.path)), 45_000, "Uploading your answers").catch((e) => {
+      console.error("[speaking] uploads did not finish", e);
+      return clips.current.map(() => null);
+    });
+    const answers: SpeakingAnswer[] = clips.current.map((c, i) => ({
+      part: c.part,
+      question: c.question,
+      audio_path: paths[i] ?? undefined,
+      duration_seconds: c.duration,
+      mime_type: "audio/mp4",
+    }));
     onSubmit(answers, (Date.now() - startedAt.current) / 1000);
   }, [onSubmit]);
 
@@ -139,20 +151,27 @@ export function SpeakingRunner({ test, mode = "practice", credits, onSubmit, onE
         const { uri, duration } = await rec.stop();
         const clip = saveClip(part, question, uri, duration);
         if (step.stage === "talk") {
-          // Part 3 follow-ups built from what the student just said (falls back to the test's own).
+          // Part 3 follow-ups built from what the student just said. Any failure or timeout falls
+          // back to topic-matched questions, so the test can always be finished.
           setStep({ stage: "loading3" });
+          setLoadStep(0);
+          const fallback = script.part3.length ? script.part3 : part3ForTopic(script.cueCard.topic);
           try {
-            const path = await clip.path;
-            if (path) {
-              const res = await getPart3Questions(`${script.cueCard.topic}\n${script.cueCard.points.join("\n")}`, {
-                part: 2,
-                question,
-                audio_path: path,
-                duration_seconds: duration,
-              });
-              if (res.questions.length) setPart3(res.questions.slice(0, 4));
-            }
-          } catch {}
+            const path = await withTimeout(clip.path, 25_000, "Uploading your Part 2 answer");
+            if (!path) throw new Error("Part 2 recording was not uploaded");
+            setLoadStep(1);
+            const ticker = setTimeout(() => setLoadStep(2), 5000);
+            const res = await getPart3Questions(`${script.cueCard.topic}\n${script.cueCard.points.join("\n")}`, {
+              part: 2,
+              question,
+              audio_path: path,
+              duration_seconds: duration,
+            }).finally(() => clearTimeout(ticker));
+            setPart3(res.questions.length ? res.questions.slice(0, 4) : fallback.slice(0, 3));
+          } catch (e) {
+            console.warn("[speaking] Part 3 questions fell back to the topic set", e);
+            setPart3(fallback.slice(0, 3));
+          }
           setHasAnswer(false);
           setStep({ stage: "q", part: 3, i: 0 });
           return;
@@ -251,18 +270,11 @@ export function SpeakingRunner({ test, mode = "practice", credits, onSubmit, onE
     );
   }
 
-  if (step.stage === "loading3" || step.stage === "finishing") {
-    return (
-      <TestShell title={test.title} subtitle="Speaking" onBack={() => {}} progress={doneQs / totalQs}>
-        <View style={styles.wait}>
-          <ActivityIndicator color={colors.primary} size="large" />
-          <Text style={styles.partTitle}>{step.stage === "loading3" ? "Preparing your Part 3 questions…" : "Uploading your answers…"}</Text>
-          <Text style={[styles.small, { textAlign: "center" }]}>
-            {step.stage === "loading3" ? "Kilo is listening to your Part 2 talk to ask follow-up questions." : "This takes a few seconds."}
-          </Text>
-        </View>
-      </TestShell>
-    );
+  if (step.stage === "loading3") {
+    return <ProgressCard title="Preparing your Part 3 questions" steps={["Uploading audio…", "Analyzing fluency…", "Writing Part 3 questions…"]} current={loadStep} />;
+  }
+  if (step.stage === "finishing") {
+    return <ProgressCard title="Saving your answers" steps={["Uploading audio…", "Sending to your AI examiner…"]} current={0} />;
   }
 
   const isPrep = step.stage === "prep";

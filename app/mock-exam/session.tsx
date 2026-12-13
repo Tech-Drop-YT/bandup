@@ -6,12 +6,13 @@ import { KiloHead } from "@/components/mascot/KiloHead";
 import { ListeningRunner } from "@/components/test/ListeningRunner";
 import { ReadingRunner } from "@/components/test/ReadingRunner";
 import { SpeakingRunner } from "@/components/test/SpeakingRunner";
+import { ProgressCard } from "@/components/test/ProgressCard";
 import { TestShell, fmtClock } from "@/components/test/TestShell";
 import { WritingRunner } from "@/components/test/WritingRunner";
 import { withSamples } from "@/components/test/TestRow";
 import { MOCK_TIMINGS, firstSample, type FullTest } from "@/content/practiceTests";
 import { saveMockExam, saveObjectiveAttempt, submitSpeaking, submitWriting } from "@/lib/attempts";
-import type { SpeakingAnswer } from "@/lib/backend";
+import { withTimeout, type SpeakingAnswer } from "@/lib/backend";
 import { useDashboard, type Module } from "@/lib/dashboard";
 import { scoringErrorMessage } from "@/lib/errors";
 import { gradeObjective, loadFullTest } from "@/lib/tests";
@@ -33,7 +34,9 @@ export default function MockExamSession() {
   const credits = useAuthStore((s) => s.profile?.speaking_credits ?? 0);
   const [stage, setStage] = useState<Stage>("intro");
   const [tests, setTests] = useState<Record<Module, FullTest> | null>(null);
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState(0);
+  const [detail, setDetail] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
   const sections = useRef<Partial<Record<Module, MockSection>>>({});
   const writingJob = useRef<Promise<MockSection> | null>(null);
   const startedAt = useRef(0);
@@ -44,7 +47,7 @@ export default function MockExamSession() {
     const pick = async (m: Module): Promise<FullTest> => {
       const candidates = pool.filter((t) => t.module === m);
       for (const c of candidates) {
-        const full = await loadFullTest(c.id).catch(() => null);
+        const full = await withTimeout(loadFullTest(c.id), 15_000, "Loading the test").catch(() => null);
         if (full && (m !== "writing" || full.taskType === "task2") && (m === "writing" || m === "speaking" || full.questions.length)) return full;
       }
       return firstSample(m);
@@ -83,22 +86,36 @@ export default function MockExamSession() {
     async (answers: SpeakingAnswer[], timeSpent: number) => {
       if (!tests) return;
       setStage("scoring");
-      setStatus("Scoring your Speaking…");
+      setError(null);
+      setStatus(0);
       const recorded = answers.filter((a) => a.audio_path);
-      const speaking: MockSection = await submitSpeaking(tests.speaking, recorded.length ? recorded : answers, timeSpent)
+      const speaking: MockSection = await submitSpeaking(tests.speaking, recorded.length ? recorded : answers, timeSpent, setDetail)
         .then(({ reportId, data }) => ({ module: "speaking" as const, band: data.overall_band, attemptId: reportId, note: data.is_valid_attempt ? undefined : "Not enough speech" }))
         .catch((e) => ({ module: "speaking" as const, band: 0, attemptId: null, note: scoringErrorMessage(e) }));
-      setStatus("Finishing your Writing score…");
+      setStatus(1);
+      setDetail(null);
       const writing = (await writingJob.current) ?? { module: "writing" as const, band: 0, attemptId: null };
       const all = [sections.current.listening, sections.current.reading, writing, speaking].map(
         (s, i) => s ?? { module: ORDER[i], band: 0, attemptId: null, note: "Not taken" },
       ) as MockSection[];
-      setStatus("Building your Full Mock Band Report…");
-      const reportId = await saveMockExam(all, (Date.now() - startedAt.current) / 1000);
-      router.replace({ pathname: "/test/report/[attemptId]", params: { attemptId: reportId } });
+      finalSections.current = all;
+      await saveAndOpen(all);
     },
     [tests],
   );
+
+  const finalSections = useRef<MockSection[] | null>(null);
+  const saveAndOpen = async (all: MockSection[]) => {
+    setStatus(2);
+    setError(null);
+    try {
+      const reportId = await withTimeout(saveMockExam(all, (Date.now() - startedAt.current) / 1000), 20_000, "Saving your report");
+      router.replace({ pathname: "/test/report/[attemptId]", params: { attemptId: reportId } });
+    } catch (e) {
+      console.error("[mock] saving the report failed", e);
+      setError(scoringErrorMessage(e));
+    }
+  };
 
   if (stage === "intro") {
     const plan = [
@@ -130,12 +147,26 @@ export default function MockExamSession() {
     );
   }
 
-  if (stage === "loading" || stage === "scoring" || !tests) {
+  if (stage === "scoring") {
+    return (
+      <ProgressCard
+        title="Building your Full Mock Band Report"
+        steps={["Scoring your Speaking…", "Finishing your Writing score…", "Combining all 4 bands…"]}
+        current={status}
+        detail={detail}
+        error={error}
+        onRetry={() => finalSections.current && void saveAndOpen(finalSections.current)}
+        onExit={exit}
+      />
+    );
+  }
+
+  if (stage === "loading" || !tests) {
     return (
       <View style={styles.center}>
         <KiloHead width={96} />
         <ActivityIndicator color={colors.primary} size="large" />
-        <Text style={styles.stepTitle}>{stage === "scoring" ? status : "Preparing your exam…"}</Text>
+        <Text style={styles.stepTitle}>Preparing your exam…</Text>
       </View>
     );
   }

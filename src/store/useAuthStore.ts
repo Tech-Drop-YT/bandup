@@ -3,6 +3,7 @@ import { Platform } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import type { Session, Subscription, User } from "@supabase/supabase-js";
 import { completeOAuth, oauthRedirectUri, parseAuthCallbackUrl } from "@/lib/oauthCallback";
+import { saveDiagnosticWeaknesses } from "@/lib/diagnosticWeakness";
 import { getSupabase, requireSupabase } from "@/lib/supabase";
 import { useAppStore } from "@/store/useAppStore";
 import { useDiagnosticStore } from "@/store/useDiagnosticStore";
@@ -179,6 +180,7 @@ async function saveDiagnostic(userId: string): Promise<Partial<Profile> | null> 
     p_overall: scores.overall,
   });
   if (!error) {
+    await saveDiagnosticWeaknesses(sb, userId);
     return {
       diagnostic_scores: { listening: scores.listening, reading: scores.reading, writing: scores.writing, speaking: scores.speaking, overall: scores.overall },
       diagnostic_completed_at: new Date().toISOString(),

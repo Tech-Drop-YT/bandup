@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { StyleSheet, Text, View, type ScrollViewInstance } from "react-native";
+import { Animated, StyleSheet, Text, View, type ScrollViewInstance } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
-import { setAudioModeAsync, useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
+import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import * as Speech from "expo-speech";
 import { Button } from "@/components/Button";
 import { Tap } from "@/components/Tap";
 import { CoverImage } from "@/components/CoverImage";
 import { HeadphonesIcon, LockIcon, OnceInfoIcon, PlayIcon } from "@/components/diagnostic/bandCheckIcons";
 import type { FullTest } from "@/content/practiceTests";
+import { resetPlaybackRouting } from "@/lib/audioMode";
 import { colors, fonts } from "@/theme/tokens";
 import { ObjectiveQuestions } from "./ObjectiveQuestions";
 import { TestShell, confirmLeave, fmtClock, useCountdown } from "./TestShell";
@@ -16,34 +17,50 @@ const bg = require("../../../assets/images/diagnostic-listening-bg.jpg");
 
 type Phase = "ready" | "playing" | "done";
 
+/** A playable remote file: absolute http(s) URL only (relative paths can't load on the phone). */
+function playableUrl(url: string | null | undefined): string | null {
+  return url && /^https?:\/\//i.test(url.trim()) ? url.trim() : null;
+}
+
+type Source = "file" | "speech" | "timer";
+
 /**
  * Plays the recording exactly once (no pause, no rewind). Order of sources:
- * the test's audio file, else the script read aloud by the phone's text-to-speech,
- * else a silent timer, so the flow is never blocked by a missing file.
+ * the test's audio file, else the script read aloud by the phone's text-to-speech
+ * ("Playing AI Voice"), else a silent timer, so the flow is never blocked.
+ * A file that hasn't started after 5 seconds also falls back to the AI voice.
  */
 function useSinglePlay(test: FullTest) {
-  const player = useAudioPlayer(test.audioUrl ? { uri: test.audioUrl } : null);
+  const url = playableUrl(test.audioUrl);
+  const player = useAudioPlayer(url ? { uri: url } : null);
   const status = useAudioPlayerStatus(player);
   const [phase, setPhase] = useState<Phase>("ready");
+  const [source, setSource] = useState<Source>(url ? "file" : test.transcript ? "speech" : "timer");
   const [simElapsed, setSimElapsed] = useState(0);
   const startedAt = useRef(0);
   const tick = useRef<ReturnType<typeof setInterval> | null>(null);
-  const mode: "file" | "speech" | "timer" = test.audioUrl ? "file" : test.transcript ? "speech" : "timer";
-  const estimate = mode === "speech" ? Math.max(20, (test.transcript!.split(/\s+/).length / 2.4) | 0) : (test.audioSeconds ?? 60);
+  const watchdog = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const phaseRef = useRef(phase);
+  phaseRef.current = phase;
+  const words = test.transcript ? test.transcript.split(/\s+/).length : 0;
+  const speechSeconds = Math.max(20, Math.round(words / 2.3));
+  const estimate = source === "speech" ? speechSeconds : (test.audioSeconds ?? 60);
 
   const finish = useCallback(() => {
     if (tick.current) clearInterval(tick.current);
+    if (watchdog.current) clearTimeout(watchdog.current);
     tick.current = null;
     setPhase("done");
   }, []);
 
   useEffect(() => {
-    if (mode === "file" && phase === "playing" && status.didJustFinish) finish();
-  }, [mode, phase, status.didJustFinish, finish]);
+    if (source === "file" && phase === "playing" && status.didJustFinish) finish();
+  }, [source, phase, status.didJustFinish, finish]);
 
   useEffect(
     () => () => {
       if (tick.current) clearInterval(tick.current);
+      if (watchdog.current) clearTimeout(watchdog.current);
       void Speech.stop();
       try {
         player.pause();
@@ -52,34 +69,80 @@ function useSinglePlay(test: FullTest) {
     [player],
   );
 
+  const speak = useCallback(
+    async (language: string | undefined, attempt: number) => {
+      await Speech.stop();
+      const began = Date.now();
+      Speech.speak(test.transcript!, {
+        language,
+        rate: 0.92,
+        pitch: 1.0,
+        volume: 1.0,
+        onStart: () => console.log("[listening] AI voice started"),
+        onDone: () => {
+          // A long script that "finishes" instantly means the voice wasn't available: try the default voice once.
+          if (attempt === 0 && Date.now() - began < 2500 && words > 30) void speak(undefined, 1);
+          else finish();
+        },
+        onError: (e) => {
+          console.warn("[listening] AI voice error", e);
+          if (attempt === 0) void speak(undefined, 1);
+          else finish();
+        },
+      });
+    },
+    [test.transcript, words, finish],
+  );
+
+  const startSpeech = useCallback(async () => {
+    setSource("speech");
+    startedAt.current = Date.now();
+    setSimElapsed(0);
+    await speak("en-GB", 0);
+  }, [speak]);
+
   const play = async () => {
     if (phase !== "ready") return; // single-play lock
     setPhase("playing");
     startedAt.current = Date.now();
+    await resetPlaybackRouting();
     tick.current = setInterval(() => {
       const secs = (Date.now() - startedAt.current) / 1000;
       setSimElapsed(secs);
-      if (mode === "timer" && secs >= estimate) finish();
-      // Safety net: never leave the questions locked if the speech engine never reports "done".
-      if (mode === "speech" && secs >= estimate * 2.5) finish();
     }, 250);
-    try {
-      await setAudioModeAsync({ playsInSilentMode: true, allowsRecording: false });
-    } catch {}
-    if (mode === "file") {
+    if (source === "file") {
       try {
+        player.volume = 1;
         player.play();
-      } catch {
-        finish();
+      } catch (e) {
+        console.warn("[listening] audio file failed", e);
       }
-    } else if (mode === "speech") {
-      Speech.speak(test.transcript!, { language: "en-GB", rate: 0.95, onDone: finish, onStopped: finish, onError: finish });
+      // The file never started (bad URL, no network): read the script instead.
+      watchdog.current = setTimeout(() => {
+        if (phaseRef.current !== "playing") return;
+        if (player.currentTime > 0.2 || player.playing) return;
+        console.warn("[listening] audio file didn't start, using the AI voice");
+        try {
+          player.pause();
+        } catch {}
+        if (test.transcript) void startSpeech();
+        else setSource("timer");
+      }, 5000);
+    } else if (source === "speech") {
+      await startSpeech();
     }
   };
 
-  const total = mode === "file" ? Math.max(1, status.duration || estimate) : estimate;
-  const elapsed = phase === "done" ? total : mode === "file" ? status.currentTime : Math.min(simElapsed, total * 0.98);
-  return { phase, play, progress: Math.min(1, elapsed / total), total, elapsed, mode };
+  // Timer source, and a safety net if the speech engine never reports "done".
+  useEffect(() => {
+    if (phase !== "playing") return;
+    if (source === "timer" && simElapsed >= estimate) finish();
+    if (source === "speech" && simElapsed >= estimate * 2.5) finish();
+  }, [phase, source, simElapsed, estimate, finish]);
+
+  const total = source === "file" ? Math.max(1, status.duration || estimate) : estimate;
+  const elapsed = phase === "done" ? total : source === "file" ? status.currentTime : Math.min(simElapsed, total * 0.98);
+  return { phase, play, progress: Math.min(1, elapsed / total), total, elapsed, mode: source };
 }
 
 type Props = {
@@ -150,10 +213,17 @@ export function ListeningRunner({ test, answerSeconds, mode = "practice", onSubm
               <View style={styles.bar}>
                 <View style={[styles.barFill, { width: `${audio.progress * 100}%` }]} />
               </View>
-              <Text style={styles.mediaSub}>
-                {fmtClock(audio.elapsed)} / {fmtClock(audio.total)}
-                {audio.mode === "speech" ? " · read aloud" : ""}
-              </Text>
+              <View style={styles.subRow}>
+                <Text style={styles.mediaSub}>
+                  {fmtClock(audio.elapsed)} / {fmtClock(audio.total)}
+                </Text>
+                {audio.mode === "speech" && audio.phase === "playing" ? (
+                  <View style={styles.aiBadge} accessibilityLabel="Playing AI voice">
+                    <SoundBars />
+                    <Text style={styles.aiBadgeText}>Playing AI Voice</Text>
+                  </View>
+                ) : null}
+              </View>
             </View>
           </View>
         </View>
@@ -171,7 +241,36 @@ export function ListeningRunner({ test, answerSeconds, mode = "practice", onSubm
   );
 }
 
+/** Little equalizer so it's obvious sound is playing. */
+function SoundBars() {
+  const v = useRef([0, 1, 2].map(() => new Animated.Value(0.3))).current;
+  useEffect(() => {
+    const loops = v.map((a, i) =>
+      Animated.loop(
+        Animated.sequence([
+          Animated.timing(a, { toValue: 1, duration: 260 + i * 90, useNativeDriver: true }),
+          Animated.timing(a, { toValue: 0.3, duration: 260 + i * 90, useNativeDriver: true }),
+        ]),
+      ),
+    );
+    loops.forEach((l) => l.start());
+    return () => loops.forEach((l) => l.stop());
+  }, [v]);
+  return (
+    <View style={styles.bars}>
+      {v.map((a, i) => (
+        <Animated.View key={i} style={[styles.soundBar, { transform: [{ scaleY: a }] }]} />
+      ))}
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
+  subRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  aiBadge: { flexDirection: "row", alignItems: "center", gap: 5, borderRadius: 999, backgroundColor: "rgba(250,204,21,0.18)", paddingVertical: 2, paddingHorizontal: 8 },
+  aiBadgeText: { fontFamily: fonts.heading, fontSize: 11, color: colors.accentYellow },
+  bars: { flexDirection: "row", alignItems: "center", gap: 2, height: 12 },
+  soundBar: { width: 3, height: 12, borderRadius: 2, backgroundColor: colors.accentYellow },
   media: { height: 168, borderRadius: 24, overflow: "hidden", backgroundColor: colors.inkDeep },
   mediaBody: { flex: 1, justifyContent: "space-between", padding: 16 },
   onceRow: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", backgroundColor: colors.surface, borderRadius: 999, paddingVertical: 5, paddingHorizontal: 10 },

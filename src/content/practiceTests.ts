@@ -329,3 +329,28 @@ export const MOCK_TIMINGS = {
   readingSeconds: 20 * 60,
   writingSeconds: 40 * 60,
 } as const;
+
+/**
+ * Part 3 questions matched to the cue card topic, used when the AI can't write follow-ups
+ * (timeout, offline, upload failed) so the student can always finish the test.
+ */
+const PART3_BANK: { match: RegExp; questions: string[] }[] = [
+  { match: /skill|learn|course|lesson|teach/i, questions: ["Which skills do you think are most important for young people to learn today?", "Is it better to learn a skill from a teacher or by yourself online?", "How might the skills people need for work change in the next twenty years?"] },
+  { match: /app|website|phone|technology|computer|internet|online/i, questions: ["How has technology changed the way people learn?", "Are there any disadvantages to depending on apps in daily life?", "Should schools teach children how to use technology responsibly?"] },
+  { match: /journey|trip|travel|holiday|visit|place|city|town/i, questions: ["Why do you think people enjoy travelling to new places?", "How has tourism changed in your country in recent years?", "Do you think people will travel less in the future? Why or why not?"] },
+  { match: /person|friend|teacher|family|someone|admire|influen/i, questions: ["What qualities make someone a good role model?", "Do famous people have a responsibility to behave well in public?", "How do the people we admire change as we grow older?"] },
+  { match: /book|film|movie|story|music|song|art/i, questions: ["Why do some stories stay popular for many generations?", "Do you think reading for pleasure is less common than it used to be?", "Should governments spend money supporting the arts?"] },
+  { match: /event|celebrat|festival|party|wedding|occasion/i, questions: ["Why are celebrations important in people's lives?", "How have traditional celebrations changed in your country?", "Do you think big public events are worth the money they cost?"] },
+  { match: /food|meal|restaurant|cook|dish/i, questions: ["How have eating habits changed in your country recently?", "Should schools teach children how to cook?", "Why do people enjoy trying food from other cultures?"] },
+  { match: /work|job|career|company|business/i, questions: ["What makes a job satisfying for most people?", "Is it better to stay with one company or change jobs often?", "How will working life be different for the next generation?"] },
+];
+
+export function part3ForTopic(topic: string): string[] {
+  return (
+    PART3_BANK.find((b) => b.match.test(topic))?.questions ?? [
+      "Why do you think this topic matters to people in your country?",
+      "How has this changed compared with your parents' generation?",
+      "What changes do you expect to see in the future?",
+    ]
+  );
+}

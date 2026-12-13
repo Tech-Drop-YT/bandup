@@ -1,0 +1,192 @@
+/**
+ * Per-user daily plan. Today's three Home path tasks are built from the student's own data
+ * (weakness_tracker skill tags, latest band per skill) and saved once per day to
+ * public.daily_roadmap, so a returning student resumes the same plan and progress.
+ * If the row can't be saved (no trial/Pro while the paywall is paused), the plan is kept on
+ * the phone for the day instead, so it still doesn't change between visits.
+ */
+import { useEffect, useState } from "react";
+import { getSupabase } from "@/lib/supabase";
+import { MODULES, humanizeTag, latestBands, type Attempt, type Module, type PracticeTest, type RoadmapTask, type Weakness } from "@/lib/dashboard";
+import { SAMPLE_TESTS } from "@/content/practiceTests";
+import { todayKey, useRoadmapStore } from "@/store/useRoadmapStore";
+
+const LABEL: Record<Module, string> = { listening: "Listening", reading: "Reading", writing: "Writing", speaking: "Speaking" };
+
+/** Short path labels (2-3 words) and readable names per skill tag. */
+const TAGS: Record<string, { short: string; name: string }> = {
+  true_false_not_given: { short: "T/F/NG Drill", name: "True/False/Not Given" },
+  detail_scanning: { short: "Scan Drill", name: "Detail Scanning" },
+  sentence_completion: { short: "Gap Fill", name: "Sentence Completion" },
+  summary_completion: { short: "Summary Fill", name: "Summary Completion" },
+  inference: { short: "Inference Drill", name: "Inference" },
+  map_labelling: { short: "Map Labels", name: "Map Labelling" },
+  detail_listening: { short: "Detail Drill", name: "Detail Listening" },
+  numbers_and_times: { short: "Numbers Drill", name: "Numbers & Times" },
+  spelling_names: { short: "Spelling Drill", name: "Spelling Names" },
+  form_completion: { short: "Form Fill", name: "Form Completion" },
+  task_response: { short: "Essay Plan", name: "Task Response" },
+  task_achievement: { short: "Task 1 Report", name: "Task Achievement" },
+  coherence_cohesion: { short: "Linking Words", name: "Coherence & Cohesion" },
+  lexical_resource: { short: "Vocab Boost", name: "Lexical Resource" },
+  grammar_accuracy: { short: "Grammar Fix", name: "Grammatical Accuracy" },
+  subject_verb_agreement: { short: "Grammar Fix", name: "Subject-Verb Agreement" },
+  fluency_coherence: { short: "Fluency Run", name: "Fluency" },
+  filler_words: { short: "Filler Cut", name: "Filler Words" },
+  pronunciation: { short: "Sound Drill", name: "Pronunciation" },
+};
+
+function tagInfo(tag: string) {
+  return TAGS[tag] ?? { short: humanizeTag(tag).split(" ").slice(0, 2).join(" "), name: humanizeTag(tag) };
+}
+
+function shortFromTest(module: Module, test: PracticeTest | undefined): string {
+  if (module === "speaking") return "Cue Card";
+  if (module === "writing") return /task 1|letter|chart/i.test(test?.title ?? "") ? "Task 1 Report" : "Essay Sprint";
+  if (module === "listening" && test) return test.title.replace(/[^A-Za-z0-9 ]/g, "").split(/\s+/).slice(-2).join(" ");
+  return "Reading Drill";
+}
+
+function minutesFor(module: Module, test: PracticeTest | undefined): number {
+  if (module === "writing") return /task 1|letter|chart/i.test(test?.title ?? "") ? 20 : 40;
+  if (module === "speaking") return 12;
+  if (module === "listening") return 8;
+  return Math.max(5, Math.round((test?.questionCount ?? 5) * 1.5));
+}
+
+function dayNumber(d = new Date()): number {
+  return Math.floor(d.getTime() / 86_400_000);
+}
+
+type Inputs = {
+  attempts: Attempt[];
+  weaknesses: Weakness[];
+  tests: PracticeTest[];
+  /** Quick Band Check scores, used until attempts exist. */
+  diagnostic?: Partial<Record<Module, number>> | null;
+};
+
+/** Builds today's three tasks aimed at the student's lowest skills and weakest skill tags. */
+export function buildPersonalizedTasks({ attempts, weaknesses, tests, diagnostic }: Inputs): RoadmapTask[] {
+  const bands = latestBands(attempts);
+  for (const m of MODULES) if (bands[m] == null && diagnostic?.[m] != null) bands[m] = Number(diagnostic[m]);
+  const pool = MODULES.flatMap((m) => {
+    const rows = tests.filter((t) => t.module === m);
+    return rows.length ? rows : SAMPLE_TESTS.filter((t) => t.module === m);
+  });
+
+  type Pick = { module: Module; tag?: string; accuracy?: number };
+  const picks: Pick[] = [];
+  const take = (p: Pick) => {
+    if (picks.length < 3 && !picks.some((x) => x.module === p.module)) picks.push(p);
+  };
+  for (const w of [...weaknesses].sort((a, b) => a.accuracy_percent - b.accuracy_percent)) if (w.accuracy_percent < 90) take({ module: w.module, tag: w.skill_tag, accuracy: w.accuracy_percent });
+  const byBand = MODULES.filter((m) => bands[m] != null).sort((a, b) => (bands[a] ?? 9) - (bands[b] ?? 9));
+  for (const m of byBand) take({ module: m });
+  for (const m of ["reading", "listening", "speaking", "writing"] as Module[]) take({ module: m });
+
+  const day = dayNumber();
+  return picks.map(({ module, tag, accuracy }, i) => {
+    const forModule = pool.filter((t) => t.module === module);
+    const matching = tag ? forModule.filter((t) => t.skill_tags.includes(tag)) : [];
+    const list = matching.length ? matching : forModule;
+    // Rotate through the bank day by day so the same drill doesn't repeat every morning.
+    const test = list.length ? list[(day + i) % list.length] : undefined;
+    const band = bands[module];
+    const objective = module === "listening" || module === "reading";
+    let goal: string;
+    let reason: string;
+    let short: string;
+    if (tag) {
+      const info = tagInfo(tag);
+      short = info.short;
+      goal = objective ? `Improve ${info.name} Accuracy` : `Raise Your ${info.name} Band`;
+      reason = `Fix ${info.name} mistakes from your last ${LABEL[module]} test (${Math.round(accuracy ?? 0)}% right)`;
+    } else if (band != null) {
+      short = shortFromTest(module, test);
+      goal = `Lift Your ${LABEL[module]} Band`;
+      reason = `${LABEL[module]} is one of your lowest skills at Band ${band.toFixed(1)}`;
+    } else {
+      short = shortFromTest(module, test);
+      goal = `Set Your ${LABEL[module]} Baseline`;
+      reason = `Your first ${LABEL[module]} practice, so your plan can target it`;
+    }
+    return {
+      title: short,
+      module,
+      minutes: minutesFor(module, test),
+      testId: test?.id,
+      goal,
+      focusReason: reason,
+      taskCount: module === "speaking" ? 3 : module === "writing" ? 1 : Math.max(1, test?.questionCount ?? 5),
+      skillTag: tag,
+    };
+  });
+}
+
+function toJson(t: RoadmapTask) {
+  return {
+    title: t.title,
+    short_title: t.title,
+    goal: t.goal,
+    focus_reason: t.focusReason,
+    module: t.module,
+    test_id: t.testId ?? null,
+    task_count: t.taskCount ?? null,
+    duration_min: t.minutes,
+    minutes: t.minutes,
+    skill_tag: t.skillTag ?? null,
+  };
+}
+
+/**
+ * Generates today's personalised tasks and saves them to daily_roadmap (once per day).
+ * Returns the saved plan, the plan already saved today, or the phone-only copy.
+ */
+export async function generatePersonalizedRoadmap(userId: string, inputs: Inputs): Promise<RoadmapTask[]> {
+  const day = todayKey();
+  const store = useRoadmapStore.getState();
+  const cached = store.plans[`${userId}:${day}`];
+  if (cached?.length) return cached;
+  const tasks = buildPersonalizedTasks(inputs);
+  store.savePlan(userId, day, tasks);
+  const sb = getSupabase();
+  if (sb) {
+    const [t1, t2, t3] = tasks.map(toJson);
+    const { error } = await sb
+      .from("daily_roadmap")
+      .upsert({ user_id: userId, roadmap_date: day, task_1_json: t1 ?? {}, task_2_json: t2 ?? {}, task_3_json: t3 ?? {} }, { onConflict: "user_id,roadmap_date", ignoreDuplicates: true });
+    if (error) console.warn("[roadmap] saved on this phone only:", error.message);
+    else console.log("[roadmap] saved today's personalised plan");
+  }
+  return tasks;
+}
+
+/**
+ * Today's tasks for Home: the saved daily_roadmap row when there is one, otherwise a plan
+ * generated from this student's data (only after the Quick Band Check, when there is data).
+ */
+export function useTodayRoadmap(userId: string | null, saved: RoadmapTask[], ready: boolean, inputs: Inputs, fallback: RoadmapTask[]): RoadmapTask[] {
+  const day = todayKey();
+  const local = useRoadmapStore((s) => (userId ? s.plans[`${userId}:${day}`] : undefined));
+  const [generated, setGenerated] = useState<RoadmapTask[] | null>(null);
+  const needs = Boolean(userId && ready && saved.length === 0 && !local?.length);
+
+  useEffect(() => {
+    if (!needs || !userId) return;
+    let live = true;
+    generatePersonalizedRoadmap(userId, inputs)
+      .then((t) => live && setGenerated(t))
+      .catch((e) => console.warn("[roadmap] generate failed", e));
+    return () => {
+      live = false;
+    };
+    // inputs are read once when the plan is generated; the plan then stays fixed for the day.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [needs, userId, day]);
+
+  if (saved.length) return saved;
+  if (local?.length) return local;
+  if (generated?.length) return generated;
+  return fallback;
+}

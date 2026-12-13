@@ -16,18 +16,46 @@ export class BackendError extends Error {
   }
 }
 
-async function call<T>(name: string, body: Record<string, unknown>): Promise<T> {
+/** Every Edge Function call gives up after this long, so no screen can spin forever. */
+export const FUNCTION_TIMEOUT_MS = 20_000;
+
+/** Rejects with BackendError("timeout") when `promise` takes longer than `ms`. */
+export function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new BackendError("timeout", `${label} took too long. Check your connection and try again.`, 408)), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
+async function call<T>(name: string, body: Record<string, unknown>, timeoutMs = FUNCTION_TIMEOUT_MS): Promise<T> {
   const sb = requireSupabase();
-  const { data, error } = await sb.functions.invoke<T>(name, { body });
-  if (error) {
-    if (error instanceof FunctionsHttpError) {
-      const res = error.context as Response;
-      const payload = await res.json().catch(() => null);
-      throw new BackendError(payload?.error?.code ?? "http_error", payload?.error?.message ?? "Something went wrong. Please try again.", res.status);
+  const label = `${name}${body.action ? `/${String(body.action)}` : ""}`;
+  const started = Date.now();
+  try {
+    const { data, error } = await withTimeout(sb.functions.invoke<T>(name, { body }), timeoutMs, "The AI examiner");
+    if (error) {
+      if (error instanceof FunctionsHttpError) {
+        const res = error.context as Response;
+        const payload = await res.json().catch(() => null);
+        console.error(`[backend] ${label} failed: HTTP ${res.status}`, payload?.error?.code ?? "", payload?.error?.message ?? error.message);
+        throw new BackendError(payload?.error?.code ?? "http_error", payload?.error?.message ?? "Something went wrong. Please try again.", res.status);
+      }
+      console.error(`[backend] ${label} failed: network`, error.message);
+      throw new BackendError("network", "Can't reach the server. Check your connection and try again.");
     }
+    console.log(`[backend] ${label} ok in ${Date.now() - started} ms`);
+    return data as T;
+  } catch (e) {
+    if (e instanceof BackendError) {
+      // The request is not aborted: the function may still finish and save the attempt,
+      // which recoverAttempt() in attempts.ts then picks up.
+      if (e.code === "timeout") console.error(`[backend] ${label} timed out after ${timeoutMs} ms`);
+      throw e;
+    }
+    console.error(`[backend] ${label} threw`, e);
     throw new BackendError("network", "Can't reach the server. Check your connection and try again.");
   }
-  return data as T;
 }
 
 export type WritingTaskType = "task1_academic" | "task1_general" | "task2";
