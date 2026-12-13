@@ -16,10 +16,16 @@ async function requestNotificationPermission(): Promise<boolean> {
   try {
     const Notifications = await import("expo-notifications");
     if (Platform.OS === "android") {
-      await Notifications.setNotificationChannelAsync("reminders", {
-        name: "Study reminders",
-        importance: Notifications.AndroidImportance.DEFAULT,
-      });
+      // Expo Go on Android can throw a NullPointerException here. The channel is
+      // optional, so a failure must never stop the permission prompt below.
+      try {
+        await Notifications.setNotificationChannelAsync("reminders", {
+          name: "Study reminders",
+          importance: Notifications.AndroidImportance.DEFAULT,
+        });
+      } catch (error) {
+        console.warn("Could not create the reminders channel", error);
+      }
     }
     const existing = await Notifications.getPermissionsAsync();
     if (existing.granted) return true;

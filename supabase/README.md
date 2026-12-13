@@ -11,6 +11,7 @@ Supabase Dashboard -> SQL Editor -> New query. Paste and run each file, in this 
 3. `migrations/20261212000200_storage.sql` (avatars + speaking-recordings buckets and policies)
 4. `migrations/20261212000300_diagnostic_progress.sql` (saves the Quick Band Check per user so Home resumes after login)
 5. `migrations/20261213000000_practice_and_mock.sql` (Listening/Reading mistakes into the Mistake Vault, Full Mock Band Report)
+6. `migrations/20261213000100_vault_legacy_fix.sql` (lets Mistake Vault saves work on a table left over from the older app)
 
 All five are idempotent: safe to re-run, they keep existing rows and seeded tests, and they
 upgrade tables created from the PRD schema (drops only `users.explanation_lang`).
