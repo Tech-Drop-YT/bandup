@@ -76,7 +76,7 @@ export function testFromRow(row: Record<string, unknown>): FullTest {
     passageTitle: module === "reading" ? str(row.title) : undefined,
     passage: module === "reading" ? text.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean) : undefined,
     // A row with only a one-line intro falls back to the script its bundled recording was made from.
-    transcript: module === "listening" ? (listeningScript(content, text) ?? listeningScriptFor(str(row.id))) : undefined,
+    transcript: module === "listening" ? listeningScript(content, text, str(row.id)) : undefined,
     audioUrl: realUrl(row.audio_url ?? content.audio_url),
     audioSeconds: listeningSecondsFor(str(row.id)) ?? 60,
     questions,
@@ -116,7 +116,7 @@ const SCRIPT_KEYS = ["transcript", "script", "audio_script", "audio_transcript",
  * The Listening script for a tests_bank row: content_json first, then passage_or_prompt.
  * A dialogue stored as [{speaker, text}] becomes "Speaker: text" lines (one voice per speaker).
  */
-function listeningScript(content: Record<string, unknown>, text: string): string | undefined {
+function listeningScript(content: Record<string, unknown>, text: string, id: string): string | undefined {
   for (const key of SCRIPT_KEYS) {
     const v = content[key];
     if (typeof v === "string" && v.trim()) return v.trim();
@@ -131,7 +131,11 @@ function listeningScript(content: Record<string, unknown>, text: string): string
   // A one-line intro ("You will hear a tour of...") is not a script you can answer questions from.
   const plain = text.trim();
   if (plain.split(/\s+/).length < 40) {
-    if (plain) console.error("[tests] Listening passage_or_prompt is too short to be the script:", plain.slice(0, 80));
+    // The app ships the full script (and its recording) for some rows: use that.
+    const bundled = listeningScriptFor(id);
+    if (bundled) return bundled;
+    // A warning, not an error: in Expo Go console.error opens a red screen over the app.
+    if (plain) console.warn("[tests] Listening passage_or_prompt is too short to be the script:", plain.slice(0, 80));
     return undefined;
   }
   return plain;
@@ -186,7 +190,7 @@ export async function loadFullTest(id: string): Promise<FullTest | null> {
   if (!data) return null;
   const test = testFromRow(data);
   if (test.module === "listening") {
-    if (!listeningPlayable(test)) console.error(`[tests] Listening test ${test.id} has no audio_url and no script; it can't be played`);
+    if (!listeningPlayable(test)) console.warn(`[tests] Listening test ${test.id} has no audio_url and no script; it can't be played`);
     const missing = unspokenAnswers(test);
     if (missing.length && !test.audioUrl) console.warn(`[tests] Listening test ${test.id}: answers not in its script:`, missing.join(", "));
   }
