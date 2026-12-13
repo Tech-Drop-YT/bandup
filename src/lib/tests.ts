@@ -61,15 +61,29 @@ export function testFromRow(row: Record<string, unknown>): FullTest {
     passageTitle: module === "reading" ? str(row.title) : undefined,
     passage: module === "reading" ? text.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean) : undefined,
     transcript: module === "listening" ? listeningScript(content, text) : undefined,
-    audioUrl: str(row.audio_url ?? content.audio_url) || null,
+    audioUrl: realUrl(row.audio_url ?? content.audio_url),
     audioSeconds: 60,
     questions,
     taskType: module === "writing" ? (["task1_academic", "task1_general", "task2"].includes(taskType) ? taskType : "task2") : undefined,
     prompt: module === "writing" ? text : undefined,
-    imageUrl: str(row.image_url) || null,
+    imageUrl: realUrl(row.image_url),
     minWords: module === "writing" ? (taskType === "task2" ? 250 : 150) : undefined,
     speaking: module === "speaking" ? speakingFromRow(text, rawQs, row.content_json) : undefined,
   };
+}
+
+/**
+ * A usable media URL, or null. Seed rows from the older app carry placeholders such as
+ * https://your-supabase-project.supabase.co/..., which can never load on a phone.
+ */
+export function realUrl(v: unknown): string | null {
+  const url = str(v).trim();
+  if (!/^https?:\/\//i.test(url)) return null;
+  if (/your-supabase-project|your-project|example\.(com|org)|placeholder|<[^>]*>|\{\{/i.test(url)) {
+    console.warn("[tests] ignoring placeholder URL", url);
+    return null;
+  }
+  return url;
 }
 
 /** Keys a Listening script may live under in content_json, best first. */
@@ -91,7 +105,13 @@ function listeningScript(content: Record<string, unknown>, text: string): string
       if (lines.length) return lines.join("\n");
     }
   }
-  return text.trim() || undefined;
+  // A one-line intro ("You will hear a tour of...") is not a script you can answer questions from.
+  const plain = text.trim();
+  if (plain.split(/\s+/).length < 40) {
+    if (plain) console.error("[tests] Listening passage_or_prompt is too short to be the script:", plain.slice(0, 80));
+    return undefined;
+  }
+  return plain;
 }
 
 /**
