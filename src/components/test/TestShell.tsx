@@ -72,6 +72,8 @@ type ShellProps = {
   close?: boolean;
   /** Space kept under the scroll content for the sticky footer. */
   footerSpace?: number;
+  /** Let the body grow to the full screen height, so a child with flex: 1 can center itself. */
+  fill?: boolean;
 };
 
 /**
@@ -79,7 +81,7 @@ type ShellProps = {
  * While the keyboard is open the body is padded by the live keyboard height and the CTA is
  * tucked away, so the focused answer box always stays above the Android keyboard.
  */
-export const TestShell = forwardRef<ScrollViewInstance, ShellProps>(function TestShell({ title, subtitle, onBack, timeLeft, progress, footer, children, top, close, footerSpace = 130 }, ref) {
+export const TestShell = forwardRef<ScrollViewInstance, ShellProps>(function TestShell({ title, subtitle, onBack, timeLeft, progress, footer, children, top, close, footerSpace = 130, fill }, ref) {
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardHeight();
   const typing = keyboard > 0;
@@ -130,7 +132,7 @@ export const TestShell = forwardRef<ScrollViewInstance, ShellProps>(function Tes
       <ScrollView
         ref={ref}
         style={{ flex: 1 }}
-        contentContainerStyle={[styles.body, { paddingBottom: typing ? keyboard + spacing.xxl : (footer ? footerSpace : 40) + insets.bottom }]}
+        contentContainerStyle={[styles.body, fill && { flexGrow: 1 }, { paddingBottom: typing ? keyboard + spacing.xxl : (footer ? footerSpace : 40) + insets.bottom }]}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode={Platform.OS === "ios" ? "interactive" : "none"}
         showsVerticalScrollIndicator={false}

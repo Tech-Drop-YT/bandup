@@ -16,8 +16,31 @@ export class BackendError extends Error {
   }
 }
 
-/** Every Edge Function call gives up after this long, so no screen can spin forever. */
+/** Default client wait for an Edge Function. AI calls pass their own, longer waits below. */
 export const FUNCTION_TIMEOUT_MS = 20_000;
+
+/**
+ * Client waits per AI call. Each is a little longer than the function's own Gemini deadline
+ * (supabase/functions/_shared/gemini.ts), so the server answers with a clear error first.
+ */
+export const AI_TIMEOUTS = {
+  speakingFull: 130_000,
+  part3: 45_000,
+  writing: 95_000,
+  drillsGenerate: 30_000,
+  checkSpeech: 28_000,
+} as const;
+
+/** Expected failures (busy AI, timeouts, no network) the app already explains on screen. */
+const QUIET_CODES = new Set(["timeout", "network", "ai_busy", "ai_timeout", "ai_empty", "ai_bad_json", "ai_error", "ai_model_missing", "plan_required", "no_speaking_credits", "diagnostic_limit"]);
+
+/**
+ * Logs a failed call. Uses console.warn, never console.error: in Expo Go console.error opens
+ * a full-screen red overlay on top of the friendly message the screen already shows.
+ */
+export function logBackendIssue(message: string, ...rest: unknown[]) {
+  console.warn(message, ...rest);
+}
 
 /** Rejects with BackendError("timeout") when `promise` takes longer than `ms`. */
 export function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
@@ -38,10 +61,12 @@ async function call<T>(name: string, body: Record<string, unknown>, timeoutMs = 
       if (error instanceof FunctionsHttpError) {
         const res = error.context as Response;
         const payload = await res.json().catch(() => null);
-        console.error(`[backend] ${label} failed: HTTP ${res.status}`, payload?.error?.code ?? "", payload?.error?.message ?? error.message);
-        throw new BackendError(payload?.error?.code ?? "http_error", payload?.error?.message ?? "Something went wrong. Please try again.", res.status);
+        const code: string = payload?.error?.code ?? "http_error";
+        const log = QUIET_CODES.has(code) ? console.log : logBackendIssue;
+        log(`[backend] ${label} failed: HTTP ${res.status}`, code, payload?.error?.message ?? error.message);
+        throw new BackendError(code, payload?.error?.message ?? "Something went wrong. Please try again.", res.status);
       }
-      console.error(`[backend] ${label} failed: network`, error.message);
+      console.log(`[backend] ${label} failed: network`, error.message);
       throw new BackendError("network", "Can't reach the server. Check your connection and try again.");
     }
     console.log(`[backend] ${label} ok in ${Date.now() - started} ms`);
@@ -50,10 +75,10 @@ async function call<T>(name: string, body: Record<string, unknown>, timeoutMs = 
     if (e instanceof BackendError) {
       // The request is not aborted: the function may still finish and save the attempt,
       // which recoverAttempt() in attempts.ts then picks up.
-      if (e.code === "timeout") console.error(`[backend] ${label} timed out after ${timeoutMs} ms`);
+      if (e.code === "timeout") console.log(`[backend] ${label} timed out after ${timeoutMs} ms`);
       throw e;
     }
-    console.error(`[backend] ${label} threw`, e);
+    logBackendIssue(`[backend] ${label} threw`, e);
     throw new BackendError("network", "Can't reach the server. Check your connection and try again.");
   }
 }
@@ -89,7 +114,7 @@ export function evaluateWriting(input: {
   mode?: "practice" | "diagnostic" | "mock_exam";
   time_spent_seconds?: number;
 }): Promise<WritingReport> {
-  return call("evaluate-writing", input);
+  return call("evaluate-writing", input, AI_TIMEOUTS.writing);
 }
 
 export type SpeakingAnswer = {
@@ -130,12 +155,12 @@ export function evaluateSpeaking(input: {
   test_id?: string;
   time_spent_seconds?: number;
 }): Promise<SpeakingReport> {
-  return call("evaluate-speaking", { action: "evaluate", ...input });
+  return call("evaluate-speaking", { action: "evaluate", ...input }, input.mode === "full_exam" ? AI_TIMEOUTS.speakingFull : AI_TIMEOUTS.part3);
 }
 
 /** Full Speaking test: Part 3 questions built from what the student said in Part 2. */
 export function getPart3Questions(cueCard: string, part2: SpeakingAnswer): Promise<{ part2_transcript: string; part2_word_count: number; questions: string[] }> {
-  return call("evaluate-speaking", { action: "part3_questions", cue_card: cueCard, part2 });
+  return call("evaluate-speaking", { action: "part3_questions", cue_card: cueCard, part2 }, AI_TIMEOUTS.part3);
 }
 
 /** Permanently deletes the account, its files and data (Google Play requirement). */
@@ -156,12 +181,12 @@ export function generateDrills(input: {
   examples: { original_text: string; corrected_text: string; explanation?: string | null }[];
   count?: number;
 }): Promise<{ rule: string; pairs: DrillPair[]; questions: DrillQuestion[] }> {
-  return call("drills", { action: "generate", ...input }, 15_000);
+  return call("drills", { action: "generate", ...input }, AI_TIMEOUTS.drillsGenerate);
 }
 
 export type SpeechCheck = { transcript: string; score: number; matched: number; total: number; missed: string[]; tip: string };
 
 /** Transcribes a short "Say it again" recording and scores how many target words were said. */
 export function checkSpeech(input: { sentence: string; audio_base64: string; mime_type?: string }): Promise<SpeechCheck> {
-  return call("drills", { action: "check_speech", ...input }, 20_000);
+  return call("drills", { action: "check_speech", ...input }, AI_TIMEOUTS.checkSpeech);
 }

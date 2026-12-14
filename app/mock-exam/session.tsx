@@ -112,7 +112,7 @@ export default function MockExamSession() {
       const reportId = await withTimeout(saveMockExam(all, (Date.now() - startedAt.current) / 1000), 20_000, "Saving your report");
       router.replace({ pathname: "/test/report/[attemptId]", params: { attemptId: reportId } });
     } catch (e) {
-      console.error("[mock] saving the report failed", e);
+      console.warn("[mock] saving the report failed", e instanceof Error ? e.message : e);
       setError(scoringErrorMessage(e));
     }
   };

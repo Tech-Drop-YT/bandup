@@ -164,13 +164,13 @@ export async function uploadRecording(uri: string, session: string, name: string
       "Uploading your recording",
     );
     if (error) {
-      console.error(`[attempts] upload ${path} failed`, error.message);
+      console.warn(`[attempts] upload ${path} failed`, error.message);
       throw new BackendError("upload_failed", "Couldn't upload your recording. Check your connection and try again.");
     }
     console.log(`[attempts] uploaded ${path} (${body.byteLength} bytes) in ${Date.now() - started} ms`);
     return path;
   } catch (e) {
-    if (!(e instanceof BackendError)) console.error(`[attempts] upload ${path} threw`, e);
+    if (!(e instanceof BackendError)) console.warn(`[attempts] upload ${path} threw`, e);
     throw e instanceof BackendError ? e : new BackendError("upload_failed", "Couldn't upload your recording. Check your connection and try again.");
   }
 }

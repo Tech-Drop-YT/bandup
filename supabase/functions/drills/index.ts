@@ -96,7 +96,7 @@ async function generate(body: Body) {
     examples.length ? `The student's real mistakes:\n${examples.map((e, i) => `${i + 1}. Wrong: ${e.original}\n   Right: ${e.corrected}${e.explanation ? `\n   Note: ${e.explanation}` : ""}`).join("\n")}` : "No examples: use the most common mistakes for this tag.",
   ].join("\n\n");
 
-  const out = await geminiJson<GenOut>({ system: GENERATE_SYSTEM, parts: [{ text: prompt }], temperature: 0.7, timeoutMs: 25_000, maxOutputTokens: 4096 });
+  const out = await geminiJson<GenOut>({ system: GENERATE_SYSTEM, parts: [{ text: prompt }], temperature: 0.7, thinking: "minimal", timeoutMs: 14_000, deadlineMs: 24_000, maxOutputTokens: 4096 });
 
   const pairs = (Array.isArray(out.pairs) ? out.pairs : [])
     .map((p) => p as Record<string, unknown>)
@@ -168,7 +168,9 @@ async function checkSpeech(body: Body) {
     system: SPEECH_SYSTEM,
     parts: [{ text: `The sentence the student was asked to say: "${sentence}"` }, { inline_data: { mime_type: mime, data: clean } }],
     temperature: 0,
-    timeoutMs: 20_000,
+    thinking: "minimal",
+    timeoutMs: 14_000,
+    deadlineMs: 22_000,
     maxOutputTokens: 512,
   });
   const transcript = clip(out.transcript, 600);

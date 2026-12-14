@@ -162,6 +162,9 @@ async function analyzeClip(userId: string, r: SpeakingResponse, index: number): 
   }>({
     system: AUDIO_SYSTEM,
     temperature: 0,
+    thinking: "minimal",
+    timeoutMs: 30_000,
+    deadlineMs: 45_000,
     parts: [
       { text: `Recording ${index + 1}. IELTS Speaking Part ${part}. Question: ${question || "(not provided)"}` },
       { inline_data: { mime_type: audio.mime, data: bytesToBase64(audio.bytes) } },
@@ -264,6 +267,9 @@ async function part3Questions(userId: string, body: Body) {
   const res = await geminiJson<{ questions?: string[] }>({
     system: `You are an IELTS Speaking examiner moving from Part 2 to Part 3. Write 4 Part 3 discussion questions that follow on from the cue card topic and build on what the candidate actually said, moving from concrete to abstract (society, comparisons, causes, the future). Each question is one sentence, natural spoken English, no numbering. Return ONLY JSON: { "questions": ["...", "...", "...", "..."] }`,
     temperature: 0.6,
+    thinking: "minimal",
+    timeoutMs: 15_000,
+    deadlineMs: 25_000,
     parts: [{ text: `CUE CARD:\n${cueCard}\n\nCANDIDATE'S PART 2 TRANSCRIPT:\n${clip.transcript || "(the candidate said almost nothing)"}` }],
   });
   const questions = (Array.isArray(res.questions) ? res.questions : []).map((q) => String(q).trim()).filter(Boolean).slice(0, 5);
@@ -319,10 +325,11 @@ async function evaluate(userId: string, body: Body, mode: Mode) {
   // Client-reported total under 3 s: treated as silent without calling the AI.
   if (reportedSeconds > 0 && reportedSeconds < MIN_TOTAL_SECONDS) return saveInvalid("too_short", []);
 
-  // a) Acoustic + transcript pass, a few clips at a time.
+  // a) Acoustic + transcript pass, up to 8 clips at once (a full test is usually 8-10).
+  //    Each call falls back to another model if one is busy.
   const clips: ClipAnalysis[] = [];
-  for (let i = 0; i < responses.length; i += 4) {
-    const batch = await Promise.all(responses.slice(i, i + 4).map((r, j) => analyzeClip(userId, r, i + j)));
+  for (let i = 0; i < responses.length; i += 8) {
+    const batch = await Promise.all(responses.slice(i, i + 8).map((r, j) => analyzeClip(userId, r, i + j)));
     clips.push(...batch);
   }
 
@@ -348,6 +355,9 @@ async function evaluate(userId: string, body: Body, mode: Mode) {
   const result = await geminiJson<ExaminerResult>({
     system: EXAMINER_SYSTEM,
     temperature: 0.2,
+    thinking: "low",
+    timeoutMs: 45_000,
+    deadlineMs: 65_000,
     parts: [{ text: `${testLabel}\n\nSPEECH ENGINE METRICS:\n${metrics}\n\n${clipText}` }],
   });
 

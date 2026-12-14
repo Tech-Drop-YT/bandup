@@ -220,7 +220,7 @@ serve(async (req) => {
   const chart = await imagePart(chartUrl);
   if (chart) parts.push(chart);
 
-  const result = await geminiJson<ModelResult>({ system: SYSTEM_PROMPT, parts, temperature: 0.2 });
+  const result = await geminiJson<ModelResult>({ system: SYSTEM_PROMPT, parts, temperature: 0.2, thinking: "low", timeoutMs: 45_000, deadlineMs: 80_000 });
 
   if (result.is_genuine_attempt === false) {
     const zero = Object.fromEntries(CRITERIA.map((c) => [c, 0]));

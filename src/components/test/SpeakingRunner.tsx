@@ -123,7 +123,7 @@ export function SpeakingRunner({ test, mode = "practice", credits, onSubmit, onE
     void resetPlaybackRouting();
     // Every upload has its own timeout; this caps the whole wait as well.
     const paths = await withTimeout(Promise.all(clips.current.map((c) => c.path)), 45_000, "Uploading your answers").catch((e) => {
-      console.error("[speaking] uploads did not finish", e);
+      console.warn("[speaking] uploads did not finish", e instanceof Error ? e.message : e);
       return clips.current.map(() => null);
     });
     const answers: SpeakingAnswer[] = clips.current.map((c, i) => ({
@@ -286,7 +286,9 @@ export function SpeakingRunner({ test, mode = "practice", credits, onSubmit, onE
     <TestShell
       ref={scrollRef}
       title={mode === "mock" ? "Mock Exam · Speaking" : partLabel}
-      subtitle={mode === "mock" ? partLabel : test.title}
+      // The test title is often the cue card ("Part 2 Cue Card: …"), which reads wrong on Part 1 and 3.
+      subtitle={mode === "mock" ? partLabel : part === 2 ? script.cueCard.topic : "Speaking test"}
+      fill={!isPrep}
       onBack={() => confirmLeave(onExit, "Your recordings will be lost and no credit is used.")}
       close={mode === "mock"}
       timeLeft={timeLeft}
@@ -350,7 +352,7 @@ export function SpeakingRunner({ test, mode = "practice", credits, onSubmit, onE
           />
         </View>
       ) : (
-        <>
+        <View style={styles.answerArea}>
           {isTalk && notes.trim() ? (
             <View style={styles.notesRead}>
               <Text style={styles.kicker}>YOUR NOTES</Text>
@@ -363,7 +365,7 @@ export function SpeakingRunner({ test, mode = "practice", credits, onSubmit, onE
             {fmtClock(rec.recording ? rec.elapsed : 0)} / {fmtClock(limit)}
           </Text>
           {rec.error ? <Text style={styles.error}>{rec.error}</Text> : null}
-        </>
+        </View>
       )}
     </TestShell>
   );
@@ -428,7 +430,9 @@ const styles = StyleSheet.create({
   notes: { backgroundColor: colors.surface, borderRadius: 20, padding: 16, gap: 10, borderWidth: 1, borderColor: colors.chip },
   notesInput: { minHeight: 160, padding: 0, fontSize: 15, lineHeight: 22 },
   notesRead: { backgroundColor: "#FEF9C3", borderRadius: 16, padding: 12, gap: 4 },
-  micWrap: { alignSelf: "center", width: MIC + 40, height: MIC + 40, alignItems: "center", justifyContent: "center", marginTop: 12 },
+  // Fills the space between the question and the footer button and centers the mic in it.
+  answerArea: { flex: 1, justifyContent: "center", gap: 12, paddingVertical: 16 },
+  micWrap: { alignSelf: "center", width: MIC + 40, height: MIC + 40, alignItems: "center", justifyContent: "center" },
   ring: { position: "absolute", width: MIC + 40, height: MIC + 40, borderRadius: (MIC + 40) / 2, backgroundColor: colors.primary },
   halo: { position: "absolute", width: MIC + 40, height: MIC + 40, borderRadius: (MIC + 40) / 2, backgroundColor: colors.primaryTint },
   mic: { width: MIC, height: MIC, borderRadius: MIC / 2, alignItems: "center", justifyContent: "center", elevation: 8 },

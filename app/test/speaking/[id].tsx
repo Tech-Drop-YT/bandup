@@ -48,7 +48,7 @@ export default function SpeakingTestScreen() {
             ? "Your answers couldn't be uploaded. Check that the microphone is allowed, you're signed in and online, then try the test again."
             : scoringErrorMessage(e),
         );
-        console.error("[speaking] scoring failed", e);
+        console.warn("[speaking] scoring failed", e instanceof Error ? e.message : e);
         setBusy(false);
       }
     },

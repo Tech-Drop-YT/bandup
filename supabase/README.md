@@ -59,7 +59,8 @@ Dashboard -> Edge Functions -> Secrets (or `npx supabase secrets set NAME=value`
 | Secret | Needed by | Value |
 | --- | --- | --- |
 | `GEMINI_API_KEY` | evaluate-writing, evaluate-speaking, drills | Google AI Studio API key |
-| `GEMINI_MODEL` | optional | Defaults to `gemini-flash-latest` |
+| `GEMINI_MODEL` | optional | Defaults to `gemini-flash-latest` (sent with low thinking, so it answers in seconds) |
+| `GEMINI_FALLBACK_MODELS` | optional | Comma-separated models tried when the first is busy, slow or missing. Defaults to `gemini-flash-lite-latest,gemini-2.5-flash` |
 | `REVENUECAT_SECRET_API_KEY` | revenuecat-webhook, entitlement checks, delete-account | RevenueCat -> API keys -> Secret key (`sk_...`) |
 | `REVENUECAT_WEBHOOK_AUTH` | revenuecat-webhook | Any long random string; paste the same value in RevenueCat's webhook Authorization header |
 | `REVENUECAT_ENTITLEMENT_ID` | optional | Defaults to `pro` |
