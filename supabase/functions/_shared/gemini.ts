@@ -12,10 +12,10 @@ import { HttpError, requireEnv } from "./http.ts";
  *    level by default, which made scoring take 30-90 s and time out in the app. Every
  *    call now asks for low thinking (thinkingLevel on Gemini 3, thinkingBudget 0 on 2.5).
  *  - One busy model used to fail the whole request with ai_busy (HTTP 503). Calls now
- *    move down the fallback list instead, inside one overall time budget.
+ *    move to the fallback model instead, inside one overall time budget.
  */
 const DEFAULT_MODEL = "gemini-flash-latest";
-const DEFAULT_FALLBACKS = ["gemini-flash-lite-latest", "gemini-2.5-flash"];
+const DEFAULT_FALLBACKS = ["gemini-flash-lite-latest"];
 const ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models";
 
 export type GeminiPart = { text: string } | { inline_data: { mime_type: string; data: string } };
