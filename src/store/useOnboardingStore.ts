@@ -64,6 +64,11 @@ type OnboardingState = {
   examPreset: ExamPreset | null;
   dailyMinutes: number;
   notificationsEnabled: boolean;
+  /** Kilo's study reminders (Profile switch). Needs phone permission too. */
+  remindersOn: boolean;
+  /** Local time of the daily reminder. */
+  reminderHour: number;
+  reminderMinute: number;
 
   setModule: (module: IeltsModule) => void;
   setTargetBand: (band: TargetBand) => void;
@@ -72,6 +77,8 @@ type OnboardingState = {
   setDailyMinutes: (minutes: number) => void;
   stepDailyMinutes: (direction: 1 | -1) => void;
   setNotificationsEnabled: (enabled: boolean) => void;
+  setRemindersOn: (on: boolean) => void;
+  setReminderTime: (hour: number, minute: number) => void;
   reset: () => void;
 };
 
@@ -82,6 +89,9 @@ const initialState = {
   examPreset: "60d" as ExamPreset | null,
   dailyMinutes: 45,
   notificationsEnabled: false,
+  remindersOn: true,
+  reminderHour: 19,
+  reminderMinute: 0,
 };
 
 export const useOnboardingStore = create<OnboardingState>()(persist((set) => ({
@@ -99,11 +109,13 @@ export const useOnboardingStore = create<OnboardingState>()(persist((set) => ({
   setDailyMinutes: (minutes) => set({ dailyMinutes: clampMinutes(minutes) }),
   stepDailyMinutes: (direction) => set((s) => ({ dailyMinutes: clampMinutes(s.dailyMinutes + direction * DAILY_MINUTES_STEP) })),
   setNotificationsEnabled: (notificationsEnabled) => set({ notificationsEnabled }),
+  setRemindersOn: (remindersOn) => set({ remindersOn }),
+  setReminderTime: (reminderHour, reminderMinute) => set({ reminderHour, reminderMinute }),
   reset: () => set({ ...initialState, examDate: isoDaysFromToday(60) }),
 }), {
   name: "bandup-onboarding",
   storage: createJSONStorage(() => AsyncStorage),
-  partialize: (s) => ({ module: s.module, targetBand: s.targetBand, examDate: s.examDate, examPreset: s.examPreset, dailyMinutes: s.dailyMinutes, notificationsEnabled: s.notificationsEnabled }),
+  partialize: (s) => ({ module: s.module, targetBand: s.targetBand, examDate: s.examDate, examPreset: s.examPreset, dailyMinutes: s.dailyMinutes, notificationsEnabled: s.notificationsEnabled, remindersOn: s.remindersOn, reminderHour: s.reminderHour, reminderMinute: s.reminderMinute }),
 }));
 
 /** Rough hours of practice between today and the exam. */

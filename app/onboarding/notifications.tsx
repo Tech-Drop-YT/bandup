@@ -5,7 +5,7 @@ import { Button } from "@/components/Button";
 import { OnboardingLayout } from "@/components/onboarding/OnboardingLayout";
 import { BELL_SVG, KILO_BUST_SVG } from "@/components/onboarding/notificationArt";
 import { goAfterRemindersStep } from "@/lib/afterAuth";
-import { requestReminderPermission, scheduleDailyStudyReminder } from "@/lib/reminders";
+import { requestReminderPermission, syncReminders } from "@/lib/reminders";
 import { useOnboardingStore } from "@/store/useOnboardingStore";
 import { colors, fonts } from "@/theme/tokens";
 
@@ -16,14 +16,18 @@ import { colors, fonts } from "@/theme/tokens";
 export default function NotificationsStep() {
   const targetBand = useOnboardingStore((s) => s.targetBand);
   const setNotificationsEnabled = useOnboardingStore((s) => s.setNotificationsEnabled);
+  const setRemindersOn = useOnboardingStore((s) => s.setRemindersOn);
   const [busy, setBusy] = useState(false);
 
   const allow = async () => {
     if (busy) return;
     setBusy(true);
     const granted = await requestReminderPermission();
-    if (granted) await scheduleDailyStudyReminder(targetBand);
     setNotificationsEnabled(granted);
+    if (granted) {
+      setRemindersOn(true);
+      syncReminders();
+    }
     setBusy(false);
     void goAfterRemindersStep();
   };

@@ -12,6 +12,7 @@ import { todayKey } from "@/store/useRoadmapStore";
 import { exercisesForCard, exercisesFromCards, shuffle } from "./generate";
 import { vaultRowToCard } from "./vaultRow";
 import type { ChooseExercise, DrillSource, Exercise, Lesson, VaultCard } from "./types";
+import { noteStudiedToday } from "@/lib/reminders";
 
 export const LESSON_SIZE = 8;
 
@@ -180,6 +181,7 @@ export type LessonResult = {
 
 /** Saves the lesson (XP, streak, weakness tracker, vault dates). Returns server totals, or null when not saved. */
 export async function finishLesson(r: LessonResult): Promise<{ xp: number; xp_total: number; streak_count: number } | null> {
+  noteStudiedToday();
   const sb = getSupabase();
   if (!sb || !useAuthStore.getState().user) return null;
   const vault = Object.entries(r.vault)
