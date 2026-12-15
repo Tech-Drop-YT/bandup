@@ -73,7 +73,8 @@ function listeningTest(
     difficulty,
     test_type,
     questionCount: questions.length,
-    skill_tags,
+    // Every tag a question uses, so the daily plan can match it to a weak spot.
+    skill_tags: [...new Set([...skill_tags, ...questions.map((q) => q.skill_tag)])],
     timeLimitSeconds: 8 * 60,
     audioSeconds: listeningSecondsFor(id) ?? Math.round((transcript ?? "").split(/\s+/).length / 2.5 + 5),
     transcript,

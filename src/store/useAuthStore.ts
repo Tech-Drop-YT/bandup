@@ -4,7 +4,7 @@ import * as WebBrowser from "expo-web-browser";
 import type { Session, Subscription, User } from "@supabase/supabase-js";
 import { completeOAuth, oauthRedirectUri, parseAuthCallbackUrl } from "@/lib/oauthCallback";
 import { saveDiagnosticWeaknesses } from "@/lib/diagnosticWeakness";
-import { forgetSeenAccount, syncSeen } from "@/lib/freshContent";
+import { forgetSeenAccount, syncSeenOnce } from "@/lib/freshContent";
 import { getSupabase, requireSupabase } from "@/lib/supabase";
 import { useAppStore } from "@/store/useAppStore";
 import { useDiagnosticStore } from "@/store/useDiagnosticStore";
@@ -139,7 +139,7 @@ async function loadProfile(user: User): Promise<Profile | null> {
   const sb = getSupabase();
   if (!sb) return null;
   // What this account has already done, so new questions come first (in the background).
-  void syncSeen(user.id).catch((e) => console.warn("[fresh] sync failed", e));
+  void syncSeenOnce(user.id);
 
   const { data, error } = await sb.from("users").select("*").eq("id", user.id).maybeSingle<Profile>();
   if (error) {

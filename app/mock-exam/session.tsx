@@ -15,7 +15,8 @@ import { saveMockExam, saveObjectiveAttempt, submitSpeaking, submitWriting } fro
 import { withTimeout, type SpeakingAnswer } from "@/lib/backend";
 import { useDashboard, type Module } from "@/lib/dashboard";
 import { scoringErrorMessage } from "@/lib/errors";
-import { gradeObjective, listeningPlayable, loadFullTest } from "@/lib/tests";
+import { gradeObjective, listeningPlayable, loadFullTest, shuffleOptions } from "@/lib/tests";
+import { freshFirst, recordSeen, testKey } from "@/lib/freshContent";
 import { useAuthStore } from "@/store/useAuthStore";
 import type { MockSection } from "@/store/useReportStore";
 import { colors, fonts } from "@/theme/tokens";
@@ -45,12 +46,16 @@ export default function MockExamSession() {
     setStage("loading");
     const pool = withSamples(dbTests);
     const pick = async (m: Module): Promise<FullTest> => {
-      const candidates = pool.filter((t) => t.module === m);
+      // Tests this student hasn't done come first, so each mock is a different exam.
+      const candidates = freshFirst(pool.filter((t) => t.module === m), (t) => testKey(t.id));
       for (const c of candidates) {
         const full = await withTimeout(loadFullTest(c.id), 15_000, "Loading the test").catch(() => null);
-        if (full && (m !== "writing" || full.taskType === "task2") && (m === "writing" || m === "speaking" || full.questions.length) && (m !== "listening" || listeningPlayable(full))) return full;
+        if (full && (m !== "writing" || full.taskType === "task2") && (m === "writing" || m === "speaking" || full.questions.length) && (m !== "listening" || listeningPlayable(full))) {
+          recordSeen([testKey(full.id)]);
+          return shuffleOptions(full);
+        }
       }
-      return firstSample(m);
+      return shuffleOptions(firstSample(m));
     };
     const [listening, reading, writing, speaking] = await Promise.all(ORDER.map(pick));
     setTests({ listening, reading, writing, speaking });

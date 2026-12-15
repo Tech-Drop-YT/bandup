@@ -61,7 +61,7 @@ export function planDiagnostic(): DiagnosticPicks {
   return plan as DiagnosticPicks;
 }
 
-/** A stage was finished: count its set as seen and plan a different one next time. */
+/** A stage was finished or skipped: count its set as seen and plan a different one next time. */
 export function finishDiagnosticStage(kind: Kind, id: string) {
   recordSeen([diagKey(id)]);
   const store = useSeenStore.getState();
@@ -80,7 +80,7 @@ let tableMissing = false;
 /** Counts content as seen here and, when signed in, on the account. */
 export function recordSeen(keys: string[]) {
   if (!keys.length) return;
-  useSeenStore.getState().markSeen(keys);
+  useSeenStore.getState().markSeen(keys, accountId == null);
   if (accountId) void pushSeen(accountId, keys);
 }
 
@@ -115,12 +115,44 @@ export async function syncSeen(userId: string): Promise<void> {
   const remote: Record<string, SeenEntry> = {};
   for (const r of data ?? []) remote[String(r.item_key)] = { n: Number(r.times) || 1, t: Date.parse(String(r.last_seen_at)) || 0 };
   const local = useSeenStore.getState().seen;
-  const toPush = Object.keys(local).filter((k) => !remote[k] || remote[k].n < local[k].n);
+  // Only what this phone saw while signed out goes up, never history merged from another account.
+  const pending = useSeenStore.getState().pending;
+  const toPush = Object.keys(pending).filter((k) => local[k] && (!remote[k] || remote[k].n < local[k].n || remote[k].t < local[k].t));
   useSeenStore.getState().merge(remote);
+  dropSeenFromPlan();
   if (toPush.length) await pushSeen(userId, toPush);
+  useSeenStore.getState().clearPending(Object.keys(pending));
+}
+
+/** A plan made before the account's history arrived may name sets it has done: re-pick those. */
+function dropSeenFromPlan() {
+  const store = useSeenStore.getState();
+  const plan = { ...store.plan };
+  let changed = false;
+  for (const kind of Object.keys(plan) as Kind[]) {
+    const id = plan[kind];
+    if (id && (store.seen[diagKey(id)]?.n ?? 0) > 0) {
+      delete plan[kind];
+      changed = true;
+    }
+  }
+  if (changed) store.setPlan(plan);
 }
 
 /** Signed out: stop writing to that account. The phone keeps its own history. */
 export function forgetSeenAccount() {
   accountId = null;
+  syncedFor = null;
+}
+
+let syncedFor: string | null = null;
+
+/** syncSeen once per sign-in (profile reloads after every attempt shouldn't re-read it). */
+export function syncSeenOnce(userId: string): Promise<void> {
+  if (syncedFor === userId) return Promise.resolve();
+  syncedFor = userId;
+  return syncSeen(userId).catch((e) => {
+    syncedFor = null;
+    console.warn("[fresh] sync failed", e);
+  });
 }

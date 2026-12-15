@@ -140,6 +140,8 @@ export const useDiagnosticStore = create<DiagnosticState>()(persist((set, get) =
     set((s) => {
       const key = STAGES[s.stage];
       if (!key) return s;
+      // A skipped set isn't offered again next time either.
+      stageDone(s.stage, s.picks);
       return { skipped: { ...s.skipped, [key]: true }, stage: s.stage + 1, questionIndex: 0 };
     }),
 

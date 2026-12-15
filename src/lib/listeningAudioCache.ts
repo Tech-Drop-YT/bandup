@@ -143,9 +143,11 @@ export function listeningTurn(testId: string): number {
   return useSeenStore.getState().turns[testId] ?? 0;
 }
 
-/** Call when Play is pressed: the next attempt gets the next accent. */
-export function advanceListeningTurn(testId: string) {
+/** Call when Play is pressed: the next attempt gets the next accent (downloaded now, for offline retakes). */
+export function advanceListeningTurn(testId: string, script?: string | null, audioUrl?: string | null) {
   useSeenStore.getState().nextTurn(testId);
+  const next = humanRecordingFor(testId, script ?? listeningScriptFor(testId), audioUrl);
+  if (next && !next.local) void cacheRecording(next.uri);
 }
 
 /**

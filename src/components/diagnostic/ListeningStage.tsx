@@ -5,7 +5,7 @@ import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import type { ListeningSet } from "@/content/diagnostic";
 import { useDiagnosticSets, useDiagnosticStore } from "@/store/useDiagnosticStore";
 import { resetPlaybackRouting } from "@/lib/audioMode";
-import { advanceListeningTurn, cacheRecording, humanRecordingFor } from "@/lib/listeningAudioCache";
+import { advanceListeningTurn, cacheRecording, humanRecordingFor, listeningTurn } from "@/lib/listeningAudioCache";
 import { estimateSeconds, preloadVoices, speakScript, type SpeechHandle } from "@/lib/listeningVoice";
 import { CoverImage } from "@/components/CoverImage";
 import { colors, fonts } from "@/theme/tokens";
@@ -56,7 +56,8 @@ function useSinglePlay(LISTENING: ListeningSet) {
   const play = async () => {
     if (started) return; // single-play lock
     startListening();
-    advanceListeningTurn(LISTENING.id); // a retake hears another accent
+    const turn = listeningTurn(LISTENING.id);
+    advanceListeningTurn(LISTENING.id, LISTENING.transcript); // a retake hears another accent
     await resetPlaybackRouting();
     if (hasAudio) {
       try {
@@ -73,7 +74,7 @@ function useSinglePlay(LISTENING: ListeningSet) {
       setSimulatedElapsed(speechSeconds);
       finishListening();
     };
-    speech.current = speakScript(LISTENING.transcript, { onDone: stopAll });
+    speech.current = speakScript(LISTENING.transcript, { onDone: stopAll, voiceTurn: turn });
     timer.current = setInterval(() => {
       const secs = (Date.now() - t0) / 1000;
       // Safety net if the speech engine never reports "done".

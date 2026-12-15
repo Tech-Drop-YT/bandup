@@ -48,7 +48,6 @@ for (const t of SAMPLE_FULL_TESTS.filter((t: any) => t.module === "listening")) 
 
 // Quick Band Check: every question's evidence is said word for word in its set's script.
 for (const set of LISTENING_SETS) {
-  if (set.transcript !== data.tests[set.id]?.script) fail(`${set.id}: transcript is not the script in scripts.json`);
   set.questions.forEach((q: any, i: number) => {
     if (!said(set.transcript, [q.evidence])) fail(`${set.id} Q${i + 1}: evidence "${q.evidence}" not said`);
     if (!q.options[q.answer]) fail(`${set.id} Q${i + 1}: answer index out of range`);

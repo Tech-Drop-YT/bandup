@@ -213,7 +213,7 @@ export function shuffleOptions(test: FullTest, random: () => number = Math.rando
     }
     return a;
   };
-  return { ...test, questions: test.questions.map((q) => (q.kind === "mcq" && q.options && q.options.length > 2 ? { ...q, options: shuffle(q.options) } : q)) };
+  return { ...test, questions: test.questions.map((q) => (q.kind === "mcq" && q.options && q.options.length > 1 ? { ...q, options: shuffle(q.options) } : q)) };
 }
 
 /** Loads one test for a screen. `test` stays undefined while loading, null when missing. */
@@ -223,9 +223,10 @@ export function useFullTest(id: string | undefined) {
     return sample ? shuffleOptions(sample) : id ? undefined : null;
   });
   // Opening a test counts as seeing it: the daily plan offers fresher tests first.
+  const loadedId = test?.id;
   useEffect(() => {
-    if (id && test) recordSeen([testKey(id)]);
-  }, [id, test != null]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (id && loadedId === id) recordSeen([testKey(id)]);
+  }, [id, loadedId]);
   useEffect(() => {
     let live = true;
     if (!id) {

@@ -11,7 +11,7 @@ import type { FullTest } from "@/content/practiceTests";
 import { resetPlaybackRouting } from "@/lib/audioMode";
 import { estimateSeconds, preloadVoices, speakScript, type SpeechHandle } from "@/lib/listeningVoice";
 import { bundledListeningAudio } from "@/content/listening/audio";
-import { advanceListeningTurn, cacheRecording, humanRecordingFor } from "@/lib/listeningAudioCache";
+import { advanceListeningTurn, cacheRecording, humanRecordingFor, listeningTurn } from "@/lib/listeningAudioCache";
 import { colors, fonts } from "@/theme/tokens";
 import { ObjectiveQuestions } from "./ObjectiveQuestions";
 import { TestShell, confirmLeave, fmtClock, useCountdown } from "./TestShell";
@@ -107,6 +107,7 @@ function useSinglePlay(test: FullTest) {
     setSimElapsed(0);
     speech.current?.stop();
     speech.current = speakScript(test.transcript!, {
+      voiceTurn: listeningTurn(test.id),
       onStart: () => console.log("[listening] AI voice started"),
       onDone: finish,
     });
@@ -115,7 +116,7 @@ function useSinglePlay(test: FullTest) {
   const play = async () => {
     if (phase !== "ready" || loading) return; // single-play lock
     setPhase("playing");
-    advanceListeningTurn(test.id); // the next attempt hears another accent
+    advanceListeningTurn(test.id, test.transcript, playableUrl(test.audioUrl)); // the next attempt hears another accent
     startedAt.current = Date.now();
     await resetPlaybackRouting();
     tick.current = setInterval(() => {

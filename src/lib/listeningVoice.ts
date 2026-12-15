@@ -20,8 +20,6 @@ const PAUSE_PARAGRAPH = 450;
 const PAUSE_SPEAKER = 600;
 
 let voicesPromise: Promise<VoiceSet> | null = null;
-/** Each reading uses the next of the phone's good voices, so a retake doesn't sound the same. */
-let readings = 0;
 
 function scoreVoice(v: Speech.Voice): number {
   const id = `${v.identifier} ${v.name}`.toLowerCase();
@@ -120,7 +118,7 @@ export type SpeechHandle = { stop: () => void };
  * Reads the script sentence by sentence. onDone fires once, after the last sentence
  * (or after a failure, so the test never hangs).
  */
-export function speakScript(script: string, opts: { onStart?: () => void; onDone: () => void }): SpeechHandle {
+export function speakScript(script: string, opts: { onStart?: () => void; onDone: () => void; voiceTurn?: number }): SpeechHandle {
   let stopped = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let finished = false;
@@ -132,7 +130,9 @@ export function speakScript(script: string, opts: { onStart?: () => void; onDone
   const segments = splitScript(script);
 
   void (async () => {
-    const voices = rotate(await preloadVoices(), readings++);
+    // Listening passes its saved attempt count, so a retake (even after a restart) gets another voice.
+    const all = await preloadVoices();
+    const voices = opts.voiceTurn != null ? rotate(all, opts.voiceTurn) : all;
     await Speech.stop();
     const say = (i: number, fallback: boolean) => {
       if (stopped) return;

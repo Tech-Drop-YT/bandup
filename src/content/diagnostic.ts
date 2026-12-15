@@ -4,8 +4,9 @@
  * the same phone, doesn't meet the same questions again. Answer keys live here so the local
  * evaluator and a future Supabase Edge Function share one source of truth.
  *
- * Listening scripts live in src/content/listening/scripts.json (one source for the app and the
- * listening-audio Edge Function, which voices each one in several accents).
+ * Listening scripts live in src/content/listening/scripts.json. The listening-audio Edge Function
+ * voices them in several accents from its own copy (supabase/functions/listening-audio/scripts.json),
+ * which verify.ts checks is identical.
  */
 
 import { bundledListeningAudio, listeningScriptFor, listeningSecondsFor } from "@/content/listening/audio";

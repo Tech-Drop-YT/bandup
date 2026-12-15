@@ -1,7 +1,8 @@
 /**
  * Local mock evaluator for the Quick Band Check. Deliberately strict so the
  * diagnostic cannot be gamed. Swap `scoreDiagnostic` for a Supabase Edge
- * Function call in Step 4; the input and output shapes stay the same.
+ * Function call in Step 4; the output shape stays the same. The answer keys come in as the
+ * attempt's sets (first argument), since each attempt draws different sets from the pools.
  */
 import type { ListeningSet, ReadingSet, SpeakingSet, TfngAnswer } from "@/content/diagnostic";
 
