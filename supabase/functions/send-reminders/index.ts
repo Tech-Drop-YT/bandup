@@ -168,7 +168,8 @@ serve(async (req) => {
   for (let i = 0; i < needCounts.length; i += 20) {
     await Promise.all(
       needCounts.slice(i, i + 20).map(async (id) => {
-        const { count } = await sb.from("mistake_vault").select("id", { count: "exact", head: true }).eq("user_id", id).eq("is_archived", false);
+        const { count, error } = await sb.from("mistake_vault").select("id", { count: "exact", head: true }).eq("user_id", id).eq("is_archived", false);
+        if (error) throw new HttpError(500, "db", error.message);
         drillCounts.set(id, count ?? 0);
       }),
     );
@@ -198,7 +199,7 @@ serve(async (req) => {
   }
 
   const preview = outgoing.map((o) => ({ user: o.row.user_id, title: o.title, body: o.body }));
-  if (body.dryRun) return json({ checked: rows.length, due: outgoing.length, sent: 0, removedTokens: 0, preview });
+  if (body.dryRun) return json({ checked: rows.length, due: outgoing.length, sent: 0, failed: 0, removedTokens: 0, preview });
 
   let sent = 0;
   let failed = 0;
