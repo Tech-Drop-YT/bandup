@@ -7,7 +7,8 @@
 //   { "mode": "id", "id": "…" }  one bundled key or tests_bank id
 //   { "mode": "voices" }         lists the English voices your Azure region offers
 // Optional: "versions": 4 (accent versions per script, default 4), "limit": 8 (recordings per
-// call, default 8; the reply's "remaining" says how many are left, so call again until it is 0).
+// call, default 8). "missing": call again until the reply's "remaining" is 0. "all": pass the
+// reply's "next_offset" as "offset" in the next call until "remaining" is 0.
 //
 // Secrets: AZURE_SPEECH_KEY, AZURE_SPEECH_REGION (e.g. "eastus"), LISTENING_ADMIN_TOKEN (any long
 // password you choose). Deploy with --no-verify-jwt (it checks the admin token itself).
@@ -132,7 +133,7 @@ serve(async (req) => {
   if (!admin) throw new HttpError(500, "missing_secret", "Set the LISTENING_ADMIN_TOKEN secret first.");
   if (token !== admin) throw new HttpError(401, "unauthorized", "Wrong admin token.");
 
-  const body = await readJson<{ mode?: string; id?: string; versions?: number; limit?: number }>(req);
+  const body = await readJson<{ mode?: string; id?: string; versions?: number; limit?: number; offset?: number }>(req);
   const mode = body.mode ?? "missing";
 
   if (mode === "voices") {
@@ -194,7 +195,9 @@ serve(async (req) => {
     }
   }
 
-  const batch = jobs.slice(0, limit);
+  // "missing" shrinks as recordings are made, so it always starts at 0; "all" walks with offset.
+  const offset = mode === "missing" ? 0 : Math.max(0, Math.floor(Number(body.offset) || 0));
+  const batch = jobs.slice(offset, offset + limit);
   const done: unknown[] = [];
   const failed: string[] = [];
   for (const job of batch) {
@@ -223,5 +226,8 @@ serve(async (req) => {
   }
   await upload("bundled/manifest.json", new TextEncoder().encode(JSON.stringify(manifest, null, 2)), "application/json", "60");
   const chars = batch.reduce((n, j) => n + j.script.length, 0);
-  return json({ made: done.length, remaining: jobs.length - batch.length, azure_chars_used: chars, done, failed, skipped });
+  // Failed recordings still count as remaining ("missing" retries them next call).
+  const remaining = mode === "missing" ? jobs.length - done.length : Math.max(0, jobs.length - offset - batch.length);
+  const next_offset = mode === "missing" ? 0 : offset + batch.length;
+  return json({ made: done.length, remaining, next_offset, azure_chars_used: chars, done, failed, skipped });
 });
