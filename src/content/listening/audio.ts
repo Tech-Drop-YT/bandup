@@ -45,3 +45,14 @@ export function bundledListeningAudio(id: string, transcript?: string | null): n
 export function listeningSecondsFor(id: string): number | undefined {
   return (manifest as Record<string, { seconds?: number }>)[id]?.seconds;
 }
+
+/** FNV-1a of the script's words. Same as supabase/functions/listening-audio/ssml.ts fingerprint(). */
+export function listeningFingerprint(script: string): string {
+  const s = script.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16).padStart(8, "0");
+}

@@ -5,6 +5,7 @@ import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { LISTENING } from "@/content/diagnostic";
 import { useDiagnosticStore } from "@/store/useDiagnosticStore";
 import { resetPlaybackRouting } from "@/lib/audioMode";
+import { cacheRecording, humanRecordingFor } from "@/lib/listeningAudioCache";
 import { estimateSeconds, preloadVoices, speakScript, type SpeechHandle } from "@/lib/listeningVoice";
 import { CoverImage } from "@/components/CoverImage";
 import { colors, fonts } from "@/theme/tokens";
@@ -23,12 +24,18 @@ function useSinglePlay() {
   const startListening = useDiagnosticStore((s) => s.startListening);
   const finishListening = useDiagnosticStore((s) => s.finishListening);
 
-  const player = useAudioPlayer(LISTENING.audio ?? undefined);
+  // The human-voice (Azure) recording once it's on the phone; until then the bundled one, so Play is always instant.
+  const [human] = useState(() => {
+    const h = humanRecordingFor("diagnostic-library", LISTENING.transcript);
+    if (h && !h.local) void cacheRecording(h.uri);
+    return h?.local ? h.uri : null;
+  });
+  const player = useAudioPlayer(human ? { uri: human } : (LISTENING.audio ?? undefined));
   const status = useAudioPlayerStatus(player);
   const [simulatedElapsed, setSimulatedElapsed] = useState(0);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  const hasAudio = LISTENING.audio != null;
+  const hasAudio = human != null || LISTENING.audio != null;
   const speechSeconds = estimateSeconds(LISTENING.transcript);
   const speech = useRef<SpeechHandle | null>(null);
   const total = hasAudio ? Math.max(1, status.duration || 1) : speechSeconds;

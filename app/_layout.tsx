@@ -10,6 +10,7 @@ import { Fredoka_600SemiBold } from "@expo-google-fonts/fredoka";
 import { Nunito_500Medium, Nunito_700Bold, Nunito_800ExtraBold } from "@expo-google-fonts/nunito";
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from "@expo-google-fonts/inter";
 import { initEntitlements } from "@/lib/revenuecat";
+import { prefetchListeningAudio } from "@/lib/listeningAudioCache";
 import { useAuthStore } from "@/store/useAuthStore";
 import { colors } from "@/theme/tokens";
 
@@ -33,6 +34,8 @@ export default function RootLayout() {
     void useAuthStore.getState().init();
     // BandUp Pro / 3-day trial entitlement (RevenueCat, with the Supabase profile as fallback).
     void initEntitlements();
+    // Download new human-voice Listening recordings in the background so Play starts instantly.
+    void prefetchListeningAudio();
   }, []);
 
   useEffect(() => {

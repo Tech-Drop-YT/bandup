@@ -15,7 +15,36 @@ Supabase Dashboard -> SQL Editor -> New query. Paste and run each file, in this 
 7. `migrations/20261213000200_listening_audio.sql` (public `listening-audio` bucket for Listening MP3s)
 8. `migrations/20261213000300_fix_it_drills.sql` (Fix-it drills: `users.xp_total`, `drill_sessions`, `complete_drill_session()` for XP, streak, weak spots and Vault dates)
 
-### Human-voice Listening audio (Kokoro, free and open source)
+### Human-voice Listening audio (Microsoft Azure Speech)
+
+The `listening-audio` Edge Function voices every Listening script with Azure neural voices
+(HD "Dragon" voices first where your region offers them, then the Multilingual voices) and
+stores the MP3s in the `listening-audio` bucket. The app downloads them once and plays them from
+the phone. Each file name carries a hash of its script, so a recording only plays with the
+questions it was made for. Until a recording exists, the app uses the bundled Kokoro one.
+
+1. Run `migrations/20261215000000_listening_audio_manifest.sql` in the SQL Editor (lets the bucket hold the manifest).
+2. Secrets (Dashboard > Edge Functions > Secrets, or CLI):
+   ```bash
+   npx supabase secrets set AZURE_SPEECH_KEY=<KEY 1 from Azure> AZURE_SPEECH_REGION=<e.g. eastus> \
+     LISTENING_ADMIN_TOKEN=<any long password you make up>
+   ```
+3. Deploy: `npx supabase functions deploy listening-audio --no-verify-jwt`
+4. Make the recordings (about 4,000 characters of the free 500,000 a month):
+   ```bash
+   curl -X POST https://<ref>.supabase.co/functions/v1/listening-audio \
+     -H "Authorization: Bearer <LISTENING_ADMIN_TOKEN>" -H "Content-Type: application/json" \
+     -d '{"mode":"all"}'
+   ```
+   `{"mode":"missing"}` only voices new or changed scripts (run it after adding Listening rows),
+   `{"mode":"id","id":"<tests_bank id>"}` one test, `{"mode":"voices"}` lists your region's English voices.
+   The reply lists each file and the voices used; "notes" shows any voice that fell back.
+
+Voices per test live in `src/content/listening/scripts.json` (`azure`); copy that file to
+`supabase/functions/listening-audio/scripts.json` after editing and run
+`npx tsx scripts/listening-audio/verify.ts`.
+
+### Offline fallback voice (Kokoro, free and open source)
 
 Listening recordings are made with [Kokoro](https://github.com/thewh1teagle/kokoro-onnx), an open-source
 neural voice model (Apache-2.0). It runs on a laptop CPU, costs nothing and needs no API key.

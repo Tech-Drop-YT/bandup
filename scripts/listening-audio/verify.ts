@@ -56,5 +56,14 @@ console.log(`✓ diagnostic-library: ${LISTENING.questions.length} answers check
 for (const q of LIBRARY_TOUR.questions) if (!said(data.tests[LIBRARY_TOUR.id].script, [q.answer])) fail(`library tour: "${q.answer}" not said`);
 console.log(`✓ ${LIBRARY_TOUR.id}: ${LIBRARY_TOUR.questions.length} answers said in the recording`);
 
+// The Edge Function voices its own copy of the scripts: it must be identical to the app's.
+const fnScripts = require("../../supabase/functions/listening-audio/scripts.json");
+if (JSON.stringify(fnScripts) !== JSON.stringify(data)) fail("supabase/functions/listening-audio/scripts.json differs from src/content/listening/scripts.json (copy it over)");
+const { listeningFingerprint } = require("../../src/content/listening/audio");
+const { fingerprint } = require("../../supabase/functions/listening-audio/ssml.ts");
+for (const [id, entry] of Object.entries<any>(data.tests))
+  if (listeningFingerprint(entry.script) !== fingerprint(entry.script)) fail(`${id}: app and Edge Function fingerprints differ`);
+console.log("✓ Edge Function scripts and fingerprints match the app");
+
 if (failed) process.exit(1);
 console.log("All bundled Listening tests match their recordings.");

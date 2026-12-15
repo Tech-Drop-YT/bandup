@@ -11,6 +11,7 @@ import type { FullTest } from "@/content/practiceTests";
 import { resetPlaybackRouting } from "@/lib/audioMode";
 import { estimateSeconds, preloadVoices, speakScript, type SpeechHandle } from "@/lib/listeningVoice";
 import { bundledListeningAudio } from "@/content/listening/audio";
+import { cacheRecording, humanRecordingFor } from "@/lib/listeningAudioCache";
 import { colors, fonts } from "@/theme/tokens";
 import { ObjectiveQuestions } from "./ObjectiveQuestions";
 import { TestShell, confirmLeave, fmtClock, useCountdown } from "./TestShell";
@@ -28,19 +29,21 @@ type Source = "file" | "speech" | "timer";
 
 /**
  * Plays the recording exactly once (no pause, no rewind). Order of sources:
- * 1. the recording bundled in the app for this exact script (instant, works offline),
- * 2. the test's MP3 from Supabase, streamed (it starts after the first few seconds arrive,
- *    instead of waiting for the whole file) and loaded as soon as the screen opens,
+ * 1. the human-voice (Azure) recording made from this exact script: from the phone if it was
+ *    downloaded before (instant), else streamed from Supabase while a copy downloads for next time,
+ * 2. the recording bundled in the app (Kokoro voice, instant, offline),
  * 3. else the script read by the phone's own voice ("Playing AI Voice"), the last resort.
- * A remote file that can't load within 12 s, or hasn't started 5 s after Play, falls back.
+ * A streamed file that can't load within 10 s switches to 2 (or 3).
  */
 function useSinglePlay(test: FullTest) {
+  const [human] = useState(() => humanRecordingFor(test.id, test.transcript, playableUrl(test.audioUrl)));
   const asset = bundledListeningAudio(test.id, test.transcript);
-  const url = asset == null ? playableUrl(test.audioUrl) : null;
-  const player = useAudioPlayer(asset ?? (url ? { uri: url } : null));
+  const [remoteFailed, setRemoteFailed] = useState(false);
+  const url = human && !(remoteFailed && !human.local) ? human.uri : null;
+  const player = useAudioPlayer(url ? { uri: url } : asset);
   const status = useAudioPlayerStatus(player);
   const [phase, setPhase] = useState<Phase>("ready");
-  const [source, setSource] = useState<Source>(asset != null || url ? "file" : test.transcript ? "speech" : "timer");
+  const [source, setSource] = useState<Source>(human || asset != null ? "file" : test.transcript ? "speech" : "timer");
   const [simElapsed, setSimElapsed] = useState(0);
   const startedAt = useRef(0);
   const tick = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -50,23 +53,29 @@ function useSinglePlay(test: FullTest) {
   phaseRef.current = phase;
   const speechSeconds = test.transcript ? estimateSeconds(test.transcript) : 0;
   const estimate = source === "speech" ? speechSeconds : (test.audioSeconds ?? 60);
-  /** The MP3 is still buffering: the Play button shows "Loading audio…". */
+  /** A streamed MP3 is still buffering: the Play button shows "Loading audio…". */
   const [loadTimedOut, setLoadTimedOut] = useState(false);
+  const streaming = Boolean(url && human && !human.local);
   const loading = source === "file" && !status.isLoaded && !loadTimedOut;
 
-  // For a remote file, warm up the fallback voice and give the file 12 s before switching to it.
+  // Streaming: save a copy for next time, and give the stream 10 s before falling back.
   useEffect(() => {
-    if (!url) return;
-    void preloadVoices();
-    const t = setTimeout(() => setLoadTimedOut(true), 12000);
+    if (!streaming || !url) return;
+    void cacheRecording(url);
+    const t = setTimeout(() => setLoadTimedOut(true), 10000);
     return () => clearTimeout(t);
-  }, [url]);
+  }, [streaming, url]);
   useEffect(() => {
-    if (loadTimedOut && source === "file" && !status.isLoaded && phaseRef.current === "ready") {
-      console.warn("[listening] audio file didn't load in 12 s:", url);
+    if (!loadTimedOut || source !== "file" || status.isLoaded || phaseRef.current !== "ready") return;
+    console.warn("[listening] recording didn't load in 10 s:", url);
+    if (streaming && asset != null) {
+      setRemoteFailed(true);
+      setLoadTimedOut(false);
+    } else {
+      if (test.transcript) void preloadVoices();
       setSource(test.transcript ? "speech" : "timer");
     }
-  }, [loadTimedOut, source, status.isLoaded, url, test.transcript]);
+  }, [loadTimedOut, source, status.isLoaded, url, streaming, asset, test.transcript]);
 
   const finish = useCallback(() => {
     if (tick.current) clearInterval(tick.current);
