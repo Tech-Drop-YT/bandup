@@ -1,19 +1,23 @@
 /**
- * Fix-it lessons: picks the student's Mistake Vault cards for one mistake pattern, asks the
- * `drills` Edge Function for fresh sentences on the same rule, and mixes both into a short
- * lesson. Works on the phone alone (vault cards only) when the AI isn't reachable.
+ * Fix-it coach lessons: picks the student's Mistake Vault cards for one mistake pattern, finds
+ * the rule behind them, teaches it on a lesson card, then runs a mini test and new-scenario
+ * rounds until the rule is mastered. The `drills` Edge Function (action "coach") writes the
+ * lesson and fresh items; the built-in concept library (src/content/coachConcepts.ts) keeps
+ * it working on the phone alone.
  */
-import { generateDrills } from "@/lib/backend";
+import { coachLesson } from "@/lib/backend";
 import { humanizeTag, MODULES, type Module } from "@/lib/dashboard";
 import { getSupabase } from "@/lib/supabase";
 import { SAMPLE_VAULT_CARDS } from "@/content/drillSamples";
 import { useAuthStore } from "@/store/useAuthStore";
 import { todayKey } from "@/store/useRoadmapStore";
-import { exercisesForCard, exercisesFromCards, shuffle } from "./generate";
+import { CONCEPTS, conceptById, conceptFor } from "@/content/coachConcepts";
+import { useCoachStore } from "@/store/useCoachStore";
+import { useReportStore } from "@/store/useReportStore";
+import { exercisesFromCards, isObjectiveCard, shuffle } from "./generate";
+import { isCoachItem, itemKey, itemsToExercises } from "./coach";
 import { vaultRowToCard } from "./vaultRow";
-import type { ChooseExercise, DrillSource, Exercise, Lesson, VaultCard } from "./types";
-
-export const LESSON_SIZE = 8;
+import type { CoachPlan, DrillSource, Exercise, Lesson, VaultCard } from "./types";
 
 export type LessonRequest = {
   /** Weakness / vault skill tag to practise. */
@@ -75,30 +79,6 @@ function mostCommon<T>(list: T[]): T | undefined {
   return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
 }
 
-/** Fresh AI items -> exercises, one per item, rotating types. */
-function freshExercises(module: Module, pairs: { wrong: string; right: string; explanation: string }[], questions: { question: string; options: string[]; answer: string; explanation: string }[]): Exercise[] {
-  const out: Exercise[] = [];
-  questions.forEach((q, i) => {
-    const options = shuffle(q.options);
-    const ex: ChooseExercise = { id: `fresh-q-${i}-${Date.now()}`, kind: "choose", prompt: "New question, same skill", question: q.question, options, answer: options.indexOf(q.answer), explanation: q.explanation, origin: "fresh" };
-    if (ex.answer >= 0) out.push(ex);
-  });
-  const kinds = module === "speaking" ? ["say", "gap", "choose", "build", "tap_fix"] : ["tap_fix", "gap", "build", "choose", "say"];
-  pairs.forEach((p, i) => {
-    const card: VaultCard = { id: `fresh-${i}`, module, item_type: "grammar", original_text: p.wrong, corrected_text: p.right, explanation: p.explanation, skill_tag: null };
-    const options = exercisesForCard(card);
-    if (module !== "speaking") {
-      // A writing lesson gets one "say it" at most, near the end, to fix the rule by ear too.
-      const say = options.find((e) => e.kind === "say");
-      if (say && i !== pairs.length - 1) options.splice(options.indexOf(say), 1);
-    }
-    const want = kinds[i % kinds.length];
-    const pick = options.find((e) => e.kind === want) ?? options[0];
-    if (pick) out.push({ ...pick, vaultId: undefined, origin: "fresh" });
-  });
-  return out;
-}
-
 /** Interleaves two lists: a, b, a, b, ... */
 function interleave<T>(a: T[], b: T[]): T[] {
   const out: T[] = [];
@@ -109,7 +89,40 @@ function interleave<T>(a: T[], b: T[]): T[] {
   return out;
 }
 
-/** Builds a lesson. Never throws: falls back to sample cards when there is nothing to practise. */
+/** Exercises per round: the mini test and each new scenario. */
+export const ROUND_SIZE = 4;
+/** Right first time out of ROUND_SIZE to pass a round. */
+export const ROUND_PASS = 3;
+/** Passed rounds needed to call a rule mastered (the mini test plus one new scenario). */
+export const ROUNDS_TO_MASTER = 2;
+/** After this many rounds the lesson ends anyway and the rule comes back another day. */
+export const MAX_ROUNDS = 5;
+
+type Keyed = Exercise & { key?: string };
+
+/** Local practice for a concept, least recently seen first. */
+function localPool(conceptId: string, module: Module, exclude: Set<string>): Keyed[] {
+  const concept = conceptById(conceptId) ?? CONCEPTS[0];
+  const seen = useCoachStore.getState().seen;
+  const items = shuffle(concept.items).filter((i) => !exclude.has(itemKey(i)));
+  // Never-seen items first, then the ones seen longest ago.
+  items.sort((a, b) => seen.lastIndexOf(itemKey(a)) - seen.lastIndexOf(itemKey(b)));
+  return itemsToExercises(items, module);
+}
+
+/** Pronunciation words from a cached Speaking report, as "mine" say-it exercises. */
+function reportExtras(attemptId: string | null | undefined): { words: { word: string; phonetic_tip: string }[]; exercises: Exercise[] } {
+  const report = attemptId ? useReportStore.getState().reports[attemptId] : undefined;
+  if (report?.kind !== "speaking") return { words: [], exercises: [] };
+  const words = (report.data.pronunciation_drill_words ?? []).filter((w) => w.word?.trim()).slice(0, 4);
+  const exercises = itemsToExercises(
+    words.map((w) => ({ type: "say" as const, text: w.word, tip: w.phonetic_tip })),
+    "speaking",
+  ).map((e) => ({ ...e, origin: "mine" as const }));
+  return { words, exercises };
+}
+
+/** Builds a coach lesson. Never throws: falls back to the built-in concept library. */
 export async function buildLesson(req: LessonRequest): Promise<Lesson> {
   let cards = await fetchCards(req).catch(() => [] as VaultCard[]);
   let sample = false;
@@ -118,46 +131,111 @@ export async function buildLesson(req: LessonRequest): Promise<Lesson> {
     const bare = req.tag?.replace(/^(writing|speaking|reading|listening)_/, "");
     const byTag = SAMPLE_VAULT_CARDS.filter((c) => bare && c.skill_tag?.includes(bare));
     const byModule = SAMPLE_VAULT_CARDS.filter((c) => c.module === req.module);
-    cards = byTag.length ? byTag : byModule.length ? byModule : SAMPLE_VAULT_CARDS;
+    cards = byTag.length ? byTag : byModule.length ? byModule : [];
   }
 
   const module: Module = req.module && MODULES.includes(req.module) ? req.module : ((mostCommon(cards.map((c) => c.module)) as Module | undefined) ?? "writing");
   const tag = req.tag ?? mostCommon(cards.map((c) => c.skill_tag).filter((t): t is string => !!t)) ?? null;
   // Cards of the lesson's pattern first.
   const focus = [...cards].sort((a, b) => Number(b.skill_tag === tag) - Number(a.skill_tag === tag));
+  const extras = reportExtras(req.attemptId);
+  const pronunciationLesson = extras.words.length > 0 && (!tag || /pronunciation/.test(tag));
+  const concept = conceptFor(pronunciationLesson ? "pronunciation" : tag, module);
 
-  let rule = "";
-  let fresh: Exercise[] = [];
-  if (!sample && getSupabase()) {
+  // Reading/Listening mistakes are never asked again word for word: the lesson card shows the
+  // slip, and practice uses new passages. Writing/Speaking slips become fix-it exercises.
+  const objectiveSlip = focus.find(isObjectiveCard);
+  const ownCards = focus.filter((c) => !isObjectiveCard(c));
+  const firstOwn = ownCards[0];
+  const yourMistake = objectiveSlip
+    ? (() => {
+        const [q, given] = objectiveSlip.original_text.split(/\nYour answer:\s*/);
+        return { wrong: `${q.trim()}\nYour answer: ${(given ?? "").trim() || "(blank)"}`, right: objectiveSlip.corrected_text, why: objectiveSlip.explanation ?? undefined };
+      })()
+    : firstOwn
+      ? { wrong: firstOwn.original_text, right: firstOwn.corrected_text, why: firstOwn.explanation ?? undefined }
+      : undefined;
+
+  let plan: CoachPlan = { concept: concept.name, category: concept.category, teach: concept.teach, reteach: concept.reteach, yourMistake: sample ? undefined : yourMistake };
+  let fresh: Keyed[] = [];
+  if (getSupabase() && useAuthStore.getState().user) {
     try {
-      const ai = await generateDrills({
+      const ai = await coachLesson({
         module,
         skill_tag: tag,
+        concept_hint: concept.name,
         examples: focus.slice(0, 5).map((c) => ({ original_text: c.original_text, corrected_text: c.corrected_text, explanation: c.explanation })),
-        count: 4,
+        pronunciation_words: extras.words,
+        avoid: useCoachStore.getState().seen.slice(-40),
+        count: 10,
       });
-      rule = ai.rule;
-      fresh = freshExercises(module, ai.pairs, ai.questions);
+      const items = (ai.items ?? []).filter(isCoachItem);
+      if (ai.teach?.explain && ai.concept) {
+        plan = {
+          concept: ai.concept,
+          category: ai.category ?? concept.category,
+          teach: { ...concept.teach, ...ai.teach, examples: ai.teach.examples?.length ? ai.teach.examples : concept.teach.examples },
+          reteach: ai.reteach?.explain ? { ...concept.reteach, ...ai.reteach, examples: ai.reteach.examples?.length ? ai.reteach.examples : concept.reteach.examples } : concept.reteach,
+          yourMistake: plan.yourMistake,
+        };
+      }
+      fresh = itemsToExercises(items, module);
     } catch (e) {
-      console.warn("[drills] AI items unavailable, using vault cards only", e instanceof Error ? e.message : e);
+      console.warn("[drills] coach AI unavailable, using the built-in lesson", e instanceof Error ? e.message : e);
     }
   }
 
-  const mineCount = Math.max(LESSON_SIZE - fresh.length, Math.min(4, LESSON_SIZE));
-  const mine = exercisesFromCards(focus, mineCount);
-  let exercises = interleave(mine, fresh).slice(0, LESSON_SIZE);
-  // Too few? Let cards give a second exercise type each.
-  if (exercises.length < 4) exercises = interleave(exercisesFromCards(focus, LESSON_SIZE), fresh).slice(0, LESSON_SIZE);
+  const freshKeys = new Set(fresh.map((e) => e.key ?? ""));
+  const pool: Keyed[] = [...fresh, ...localPool(concept.id, module, freshKeys)];
+  // Round 1 (mini test): up to 2 of the student's own slips, the rest new items.
+  // Sample cards (no mistakes saved yet) aren't the student's own, so they aren't badged "Your mistake".
+  const own = exercisesFromCards(ownCards, 2).map((e) => (sample ? { ...e, origin: "fresh" as const, vaultId: undefined } : e));
+  const mine = [...extras.exercises, ...own].slice(0, 2);
+  const firstRound = interleave(pool.splice(0, ROUND_SIZE - mine.length), mine).slice(0, ROUND_SIZE);
 
-  const tagName = tag ? humanizeTag(tag.replace(/^(writing|speaking|reading|listening)_/, "")) : `${humanizeTag(module)} mistakes`;
+  const tagName = plan.concept || (tag ? humanizeTag(tag.replace(/^(writing|speaking|reading|listening)_/, "")) : `${humanizeTag(module)} mistakes`);
   return {
     module,
     skillTag: tag,
     title: tagName,
-    rule: rule || (tag ? TAG_RULES[tag] : undefined) || focus.find((c) => c.explanation)?.explanation || "Spot the mistake, fix it, and say the fixed version.",
-    exercises,
+    rule: plan.teach.tip || (tag ? TAG_RULES[tag] : undefined) || "Spot the mistake, fix it, and say the fixed version.",
+    exercises: firstRound,
     ai: fresh.length > 0,
+    coach: plan,
+    pool,
+    conceptId: concept.id,
   };
+}
+
+/**
+ * The next new-scenario round. Draws from the lesson's pool; when it runs low, asks the AI for
+ * more items on the same rule (avoiding everything already shown), then the built-in bank.
+ */
+export async function nextRound(lesson: Lesson, shown: Set<string>): Promise<Exercise[]> {
+  const unused = (list: Keyed[]) => list.filter((e) => !e.key || !shown.has(e.key));
+  let pool = unused(lesson.pool as Keyed[]);
+  if (pool.length < ROUND_SIZE && lesson.ai && getSupabase()) {
+    try {
+      const ai = await coachLesson({
+        module: lesson.module,
+        skill_tag: lesson.skillTag,
+        concept_hint: lesson.coach.concept,
+        examples: [],
+        avoid: [...shown, ...useCoachStore.getState().seen.slice(-30)].slice(-60),
+        count: 6,
+        items_only: true,
+      });
+      pool = [...pool, ...unused(itemsToExercises((ai.items ?? []).filter(isCoachItem), lesson.module))];
+    } catch (e) {
+      console.warn("[drills] more coach items unavailable", e instanceof Error ? e.message : e);
+    }
+  }
+  if (pool.length < ROUND_SIZE) pool = [...pool, ...localPool(lesson.conceptId, lesson.module, new Set([...shown, ...pool.map((e) => e.key ?? "")]))];
+  // Everything seen in this lesson already: allow repeats, but as a different exercise when possible.
+  if (pool.length < ROUND_SIZE) pool = [...pool, ...localPool(lesson.conceptId, lesson.module, new Set())];
+  const round = pool.slice(0, ROUND_SIZE);
+  lesson.pool = pool.slice(ROUND_SIZE);
+  return round;
 }
 
 /** XP for a lesson (same formula as public.complete_drill_session). */
