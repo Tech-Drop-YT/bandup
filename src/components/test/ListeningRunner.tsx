@@ -37,6 +37,8 @@ type Source = "file" | "speech" | "timer";
  */
 function useSinglePlay(test: FullTest) {
   const [human] = useState(() => humanRecordingFor(test.id, test.transcript, playableUrl(test.audioUrl)));
+  // This attempt's turn, read before Play advances it, so a phone-voice fallback matches the recording's accent.
+  const [turn] = useState(() => listeningTurn(test.id));
   const asset = bundledListeningAudio(test.id, test.transcript);
   const [remoteFailed, setRemoteFailed] = useState(false);
   const url = human && !(remoteFailed && !human.local) ? human.uri : null;
@@ -107,11 +109,11 @@ function useSinglePlay(test: FullTest) {
     setSimElapsed(0);
     speech.current?.stop();
     speech.current = speakScript(test.transcript!, {
-      voiceTurn: listeningTurn(test.id),
+      voiceTurn: turn,
       onStart: () => console.log("[listening] AI voice started"),
       onDone: finish,
     });
-  }, [test.transcript, finish]);
+  }, [test.transcript, finish, turn]);
 
   const play = async () => {
     if (phase !== "ready" || loading) return; // single-play lock

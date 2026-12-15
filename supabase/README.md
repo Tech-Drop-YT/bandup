@@ -15,7 +15,7 @@ Supabase Dashboard -> SQL Editor -> New query. Paste and run each file, in this 
 7. `migrations/20261213000200_listening_audio.sql` (public `listening-audio` bucket for Listening MP3s)
 8. `migrations/20261213000300_fix_it_drills.sql` (Fix-it drills: `users.xp_total`, `drill_sessions`, `complete_drill_session()` for XP, streak, weak spots and Vault dates)
 9. `migrations/20261215000000_listening_audio_manifest.sql` (the bucket can hold the recordings manifest)
-10. `migrations/20261215000100_user_seen_content.sql` (what each student has already seen, so Quick Band Check sets and daily-plan tests don't repeat)
+10. `migrations/20261215000200_user_seen_content.sql` (what each student has already seen, so Quick Band Check sets and daily-plan tests don't repeat)
 
 ### Human-voice Listening audio (Microsoft Azure Speech)
 
@@ -36,12 +36,13 @@ questions it was made for. Until a recording exists, the app uses the bundled Ko
    Australian, American, Irish, Canadian, New Zealand); the app plays the next accent on each
    attempt. All 15 scripts x 4 accents is about 45,000 characters of the free 500,000 a month.
    Each call makes up to 8 recordings (Edge Functions have a time limit), so repeat it until the
-   reply says `"remaining": 0`:
+   reply says `"remaining": 0`, passing the reply's `next_offset` as `"offset"` each time:
    ```bash
    curl -X POST https://<ref>.supabase.co/functions/v1/listening-audio \
      -H "Authorization: Bearer <LISTENING_ADMIN_TOKEN>" -H "Content-Type: application/json" \
-     -d '{"mode":"missing"}'
+     -d '{"mode":"missing","offset":0}'
    ```
+   Anything in `"failed"` is skipped for the rest of that pass; start again from `"offset":0` to retry it.
    `{"mode":"missing"}` only voices new or changed scripts and accents (run it after adding Listening rows),
    `{"mode":"all"}` redoes everything (costs the full 45,000 characters), add `"versions": 2..6` to change the accent count,
    `{"mode":"id","id":"<tests_bank id>"}` one test, `{"mode":"voices"}` lists your region's English voices.

@@ -147,7 +147,7 @@ serve(async (req) => {
   }
 
   const manifest = await readManifest();
-  let query = adminClient().from("tests_bank").select("*").eq("module", "listening");
+  let query = adminClient().from("tests_bank").select("*").eq("module", "listening").order("id");
   if (mode === "id") query = query.eq("id", body.id ?? "");
   const { data: rows, error } = await query;
   if (error) throw new HttpError(500, "db", error.message);
@@ -195,8 +195,9 @@ serve(async (req) => {
     }
   }
 
-  // "missing" shrinks as recordings are made, so it always starts at 0; "all" walks with offset.
-  const offset = mode === "missing" ? 0 : Math.max(0, Math.floor(Number(body.offset) || 0));
+  // Both modes walk with offset. In "missing", made recordings drop out of the list, so the next
+  // call starts after only the ones that failed (offset + failed), and a failing script can't block the rest.
+  const offset = Math.max(0, Math.floor(Number(body.offset) || 0));
   const batch = jobs.slice(offset, offset + limit);
   const done: unknown[] = [];
   const failed: string[] = [];
@@ -226,8 +227,8 @@ serve(async (req) => {
   }
   await upload("bundled/manifest.json", new TextEncoder().encode(JSON.stringify(manifest, null, 2)), "application/json", "60");
   const chars = batch.reduce((n, j) => n + j.script.length, 0);
-  // Failed recordings still count as remaining ("missing" retries them next call).
-  const remaining = mode === "missing" ? jobs.length - done.length : Math.max(0, jobs.length - offset - batch.length);
-  const next_offset = mode === "missing" ? 0 : offset + batch.length;
+  // remaining = not yet tried in this pass. Failed ones are listed; call "missing" again from offset 0 to retry them.
+  const remaining = Math.max(0, jobs.length - offset - batch.length);
+  const next_offset = mode === "missing" ? offset + failed.length : offset + batch.length;
   return json({ made: done.length, remaining, next_offset, azure_chars_used: chars, done, failed, skipped });
 });

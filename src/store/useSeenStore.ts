@@ -65,7 +65,28 @@ export const useSeenStore = create<SeenState>()(
       },
       setPlan: (plan) => set({ plan }),
     }),
-    { name: "bandup-seen", storage: createJSONStorage(() => AsyncStorage) },
+    {
+      name: "bandup-seen",
+      storage: createJSONStorage(() => AsyncStorage),
+      // Storage can answer after useSeenHydrated gave up waiting: combine, so nothing seen since is lost.
+      merge: (stored, current) => {
+        const p = (stored ?? {}) as Partial<SeenState>;
+        const seen = { ...(p.seen ?? {}) };
+        for (const [k, c] of Object.entries(current.seen)) {
+          const o = seen[k];
+          seen[k] = o ? { n: Math.max(o.n, c.n), t: Math.max(o.t, c.t) } : c;
+        }
+        const turns = { ...(p.turns ?? {}) };
+        for (const [k, n] of Object.entries(current.turns)) turns[k] = Math.max(turns[k] ?? 0, n);
+        return {
+          ...current,
+          seen,
+          turns,
+          pending: { ...(p.pending ?? {}), ...current.pending },
+          plan: { ...(p.plan ?? {}), ...current.plan },
+        };
+      },
+    },
   ),
 );
 

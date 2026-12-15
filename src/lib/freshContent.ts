@@ -84,16 +84,18 @@ export function recordSeen(keys: string[]) {
   if (accountId) void pushSeen(accountId, keys);
 }
 
-async function pushSeen(userId: string, keys: string[]) {
+/** True once the rows are on the account. */
+async function pushSeen(userId: string, keys: string[]): Promise<boolean> {
   const sb = getSupabase();
-  if (!sb || tableMissing) return;
+  if (!sb || tableMissing) return false;
   const seen = useSeenStore.getState().seen;
   const rows = keys
     .filter((k) => seen[k])
     .map((k) => ({ user_id: userId, item_key: k, kind: k.split(":")[0], times: seen[k].n, last_seen_at: new Date(seen[k].t).toISOString() }));
-  if (!rows.length) return;
+  if (!rows.length) return true;
   const { error } = await sb.from("user_seen_content").upsert(rows, { onConflict: "user_id,item_key" });
   if (error) noteError(error.message);
+  return !error;
 }
 
 function noteError(message: string) {
@@ -111,7 +113,12 @@ export async function syncSeen(userId: string): Promise<void> {
   const sb = getSupabase();
   if (!sb || tableMissing) return;
   const { data, error } = await sb.from("user_seen_content").select("item_key, times, last_seen_at").eq("user_id", userId).limit(2000);
-  if (error) return noteError(error.message);
+  if (error) {
+    noteError(error.message);
+    // Missing table: nothing to retry. Anything else (offline): let the next profile load try again.
+    if (tableMissing) return;
+    throw new Error(error.message);
+  }
   const remote: Record<string, SeenEntry> = {};
   for (const r of data ?? []) remote[String(r.item_key)] = { n: Number(r.times) || 1, t: Date.parse(String(r.last_seen_at)) || 0 };
   const local = useSeenStore.getState().seen;
@@ -120,7 +127,11 @@ export async function syncSeen(userId: string): Promise<void> {
   const toPush = Object.keys(pending).filter((k) => local[k] && (!remote[k] || remote[k].n < local[k].n || remote[k].t < local[k].t));
   useSeenStore.getState().merge(remote);
   dropSeenFromPlan();
-  if (toPush.length) await pushSeen(userId, toPush);
+  // Keep the signed-out history until it is safely on the account.
+  if (toPush.length && !(await pushSeen(userId, toPush))) {
+    if (tableMissing) return;
+    throw new Error("seen history upload failed"); // retried on the next profile load
+  }
   useSeenStore.getState().clearPending(Object.keys(pending));
 }
 
