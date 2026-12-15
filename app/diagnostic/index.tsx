@@ -8,9 +8,10 @@ import { ListeningStage } from "@/components/diagnostic/ListeningStage";
 import { ReadingStage } from "@/components/diagnostic/ReadingStage";
 import { SpeakingStage, useSpeakingRecorder } from "@/components/diagnostic/SpeakingStage";
 import { WritingStage } from "@/components/diagnostic/WritingStage";
-import { LISTENING, READING, SPEAKING, WRITING } from "@/content/diagnostic";
 import { countWords } from "@/lib/scoring";
-import { STAGES, useDiagnosticStore } from "@/store/useDiagnosticStore";
+import { planDiagnostic } from "@/lib/freshContent";
+import { STAGES, useDiagnosticSets, useDiagnosticStore } from "@/store/useDiagnosticStore";
+import { useSeenHydrated } from "@/store/useSeenStore";
 
 /** Hosts the four Quick Band Check stages under one header so progress feels continuous. */
 export default function DiagnosticRoute() {
@@ -24,6 +25,10 @@ export default function DiagnosticRoute() {
   const completeStage = useDiagnosticStore((s) => s.completeStage);
   const skipStage = useDiagnosticStore((s) => s.skipStage);
   const reset = useDiagnosticStore((s) => s.reset);
+  const begin = useDiagnosticStore((s) => s.begin);
+  const picks = useDiagnosticStore((s) => s.picks);
+  const { listening: LISTENING, reading: READING, writing: WRITING, speaking: SPEAKING } = useDiagnosticSets();
+  const historyReady = useSeenHydrated();
   const scroll = useRef<ScrollViewInstance>(null);
   const speaking = useSpeakingRecorder();
 
@@ -31,6 +36,11 @@ export default function DiagnosticRoute() {
   useEffect(() => {
     if (useDiagnosticStore.getState().stage >= STAGES.length) reset();
   }, [reset]);
+
+  // Fresh sets for this attempt: ones this phone / account hasn't done yet (src/lib/freshContent.ts).
+  useEffect(() => {
+    if (historyReady && !useDiagnosticStore.getState().picks) begin(planDiagnostic());
+  }, [historyReady, picks, begin]);
 
   // Once every stage is done (or skipped), score it.
   useEffect(() => {
@@ -47,9 +57,11 @@ export default function DiagnosticRoute() {
   let footer: React.ReactNode = null;
   let body: React.ReactNode = null;
 
-  if (key === "listening") {
+  if (!picks) {
+    // Choosing this attempt's sets (a moment while the history loads).
+  } else if (key === "listening") {
     activeProgress = (questionIndex + 1) / LISTENING.questions.length;
-    body = <ListeningStage />;
+    body = <ListeningStage key={LISTENING.id} />;
     const last = questionIndex === LISTENING.questions.length - 1;
     footer = (
       <Button
@@ -61,7 +73,7 @@ export default function DiagnosticRoute() {
     );
   } else if (key === "reading") {
     activeProgress = (questionIndex + 1) / READING.questions.length;
-    body = <ReadingStage />;
+    body = <ReadingStage key={READING.id} />;
     const last = questionIndex === READING.questions.length - 1;
     footer = (
       <Button

@@ -6,6 +6,8 @@
 //   { "mode": "missing" }        only what has no Azure recording yet
 //   { "mode": "id", "id": "…" }  one bundled key or tests_bank id
 //   { "mode": "voices" }         lists the English voices your Azure region offers
+// Optional: "versions": 4 (accent versions per script, default 4), "limit": 8 (recordings per
+// call, default 8; the reply's "remaining" says how many are left, so call again until it is 0).
 //
 // Secrets: AZURE_SPEECH_KEY, AZURE_SPEECH_REGION (e.g. "eastus"), LISTENING_ADMIN_TOKEN (any long
 // password you choose). Deploy with --no-verify-jwt (it checks the admin token itself).
@@ -14,6 +16,9 @@
 //   bundled/<key>-az<stamp>-<fingerprint>.mp3 + bundled/manifest.json  for tests that ship inside the app; the app
 //     downloads these once, checks each one was made from the same script, and caches it.
 //   <tests_bank id>-az<stamp>-<fingerprint>.mp3          for tests_bank rows; audio_url is set.
+// Accent versions: version 0 is the file above; versions 1..N-1 are other accents (British,
+// Australian, American, Irish, Canadian, New Zealand), saved as "<key>~<v>" in bundled/manifest.json
+// for bundled tests AND tests_bank rows. The app plays the next version on each attempt.
 // <fingerprint> is a hash of the script's words: the app plays a file only if it matches the
 // script the test's questions come from, so audio and questions can't drift apart.
 // The script is always the one the questions are written from: scripts.json for bundled tests
@@ -22,10 +27,12 @@
 import scriptsFile from "./scripts.json" with { type: "json" };
 import { HttpError, json, readJson, requireEnv, serve } from "../_shared/http.ts";
 import { adminClient } from "../_shared/supabase.ts";
-import { fingerprint, seeded, ssml, turns, type Item } from "./ssml.ts";
+import { baseAccent, fingerprint, seeded, ssml, turns, versionVoices, type Item } from "./ssml.ts";
 
-type Entry = { script: string; say?: Record<string, string>; azure?: Record<string, string[]>; lang?: string };
-type ManifestEntry = { file: string; url: string; fingerprint: string; voices: Record<string, string>; seconds: number; updated: string };
+type Entry = { script: string; say?: Record<string, string>; azure?: Record<string, string[]>; lang?: string; cast?: Record<string, string> };
+type ManifestEntry = { file: string; url: string; fingerprint: string; voices: Record<string, string>; seconds: number; updated: string; accent?: string };
+/** A recording to make: version 0 is the script's own voices, 1.. are other accents. */
+type Job = Item & { version: number; accent: string; lang?: string; cast?: Record<string, string> };
 
 const BUCKET = "listening-audio";
 const BUNDLED = (scriptsFile as { tests: Record<string, Entry> }).tests;
@@ -125,7 +132,7 @@ serve(async (req) => {
   if (!admin) throw new HttpError(500, "missing_secret", "Set the LISTENING_ADMIN_TOKEN secret first.");
   if (token !== admin) throw new HttpError(401, "unauthorized", "Wrong admin token.");
 
-  const body = await readJson<{ mode?: string; id?: string }>(req);
+  const body = await readJson<{ mode?: string; id?: string; versions?: number; limit?: number }>(req);
   const mode = body.mode ?? "missing";
 
   if (mode === "voices") {
@@ -145,12 +152,15 @@ serve(async (req) => {
   if (error) throw new HttpError(500, "db", error.message);
   const rowIds = new Set((rows ?? []).map((r) => String(r.id)));
 
-  const items: Item[] = [];
+  const versions = Math.max(1, Math.min(6, Number(body.versions) || 4));
+  const limit = Math.max(1, Math.min(30, Number(body.limit) || 8));
+
+  // Every script: bundled tests, then tests_bank rows (their own script).
+  const scripts: (Item & { lang?: string; cast?: Record<string, string> })[] = [];
   for (const [key, e] of Object.entries(BUNDLED)) {
     if (rowIds.has(key)) continue; // a tests_bank row: voiced below, onto its audio_url
     if (mode === "id" && body.id !== key) continue;
-    if (mode === "missing" && manifest[key]?.fingerprint === fingerprint(e.script)) continue;
-    items.push({ key, kind: "bundled", script: e.script, say: e.say ?? {}, voices: e.azure ?? {} });
+    scripts.push({ key, kind: "bundled", script: e.script, say: e.say ?? {}, voices: e.azure ?? {}, lang: e.lang, cast: e.cast });
   }
   const skipped: string[] = [];
   for (const row of rows ?? []) {
@@ -159,35 +169,59 @@ serve(async (req) => {
       skipped.push(`${row.id} "${row.title}": no script`);
       continue;
     }
-    // Already voiced by Azure from this same script.
-    if (mode === "missing" && String(row.audio_url ?? "").includes(`-${fingerprint(script)}.mp3`)) continue;
     const bundled = BUNDLED[String(row.id)];
-    items.push({ key: String(row.id), kind: "row", script, say: bundled?.say ?? {}, voices: bundled?.azure ?? {} });
+    scripts.push({ key: String(row.id), kind: "row", script, say: bundled?.say ?? {}, voices: bundled?.azure ?? {}, lang: bundled?.lang, cast: bundled?.cast });
   }
-  if (mode === "id" && !items.length) throw new HttpError(404, "not_found", `No Listening test with id ${body.id}.`);
+  if (mode === "id" && !scripts.length) throw new HttpError(404, "not_found", `No Listening test with id ${body.id}.`);
 
+  // Each script x each version, minus what already exists when mode is "missing".
+  const jobs: Job[] = [];
+  for (const it of scripts) {
+    const fp = fingerprint(it.script);
+    const speakers = [...new Set(turns(it.script).map((t) => t.speaker))];
+    const base = baseAccent(it.lang, Object.values(it.voices).flat());
+    const row = it.kind === "row" ? (rows ?? []).find((r) => String(r.id) === it.key) : null;
+    for (let v = 0; v < versions; v++) {
+      if (mode === "missing") {
+        const have = v === 0 ? (row ? String(row.audio_url ?? "").includes(`-${fp}.mp3`) : manifest[it.key]?.fingerprint === fp) : manifest[`${it.key}~${v}`]?.fingerprint === fp;
+        if (have) continue;
+      }
+      if (v === 0) jobs.push({ ...it, version: 0, accent: base.label });
+      else {
+        const { accent, voices } = versionVoices(it.key, speakers, it.cast, base, v);
+        jobs.push({ ...it, voices, version: v, accent: accent.label });
+      }
+    }
+  }
+
+  const batch = jobs.slice(0, limit);
   const done: unknown[] = [];
   const failed: string[] = [];
-  for (const item of items) {
+  for (const job of batch) {
     try {
-      const { mp3, voices, notes } = await synthesize(item);
+      const { mp3, voices, notes } = await synthesize(job);
       const seconds = Math.round(((mp3.length * 8) / BITRATE) * 10) / 10;
-      if (item.kind === "bundled") {
-        const file = `bundled/${item.key}-az${stamp()}-${fingerprint(item.script)}.mp3`;
-        const url = await upload(file, mp3, "audio/mpeg", "31536000");
-        manifest[item.key] = { file, url, fingerprint: fingerprint(item.script), voices, seconds, updated: new Date().toISOString() };
-        done.push({ key: item.key, url, voices, seconds, notes });
-      } else {
-        const url = await upload(`${item.key}-az${stamp()}-${fingerprint(item.script)}.mp3`, mp3, "audio/mpeg", "31536000");
-        const { error: e } = await adminClient().from("tests_bank").update({ audio_url: url }).eq("id", item.key);
+      const fp = fingerprint(job.script);
+      const tag = job.version ? `-v${job.version}` : "";
+      if (job.kind === "row" && job.version === 0) {
+        const url = await upload(`${job.key}-az${stamp()}-${fp}.mp3`, mp3, "audio/mpeg", "31536000");
+        const { error: e } = await adminClient().from("tests_bank").update({ audio_url: url }).eq("id", job.key);
         if (e) throw new Error(`audio_url not saved: ${e.message}`);
-        done.push({ key: item.key, url, voices, seconds, notes });
+        done.push({ key: job.key, version: 0, accent: job.accent, url, voices, seconds, notes });
+      } else {
+        const folder = job.kind === "bundled" ? "bundled" : "versions";
+        const file = `${folder}/${job.key}${tag}-az${stamp()}-${fp}.mp3`;
+        const url = await upload(file, mp3, "audio/mpeg", "31536000");
+        const mkey = job.version ? `${job.key}~${job.version}` : job.key;
+        manifest[mkey] = { file, url, fingerprint: fp, voices, seconds, updated: new Date().toISOString(), accent: job.accent };
+        done.push({ key: mkey, accent: job.accent, url, voices, seconds, notes });
       }
     } catch (e) {
       if (e instanceof HttpError && e.code === "azure_auth") throw e;
-      failed.push(`${item.key}: ${(e as Error).message}`);
+      failed.push(`${job.key} v${job.version}: ${(e as Error).message}`);
     }
   }
   await upload("bundled/manifest.json", new TextEncoder().encode(JSON.stringify(manifest, null, 2)), "application/json", "60");
-  return json({ made: done.length, done, failed, skipped });
+  const chars = batch.reduce((n, j) => n + j.script.length, 0);
+  return json({ made: done.length, remaining: jobs.length - batch.length, azure_chars_used: chars, done, failed, skipped });
 });

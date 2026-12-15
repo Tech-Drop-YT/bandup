@@ -14,6 +14,8 @@ Supabase Dashboard -> SQL Editor -> New query. Paste and run each file, in this 
 6. `migrations/20261213000100_vault_legacy_fix.sql` (lets Mistake Vault saves work on a table left over from the older app)
 7. `migrations/20261213000200_listening_audio.sql` (public `listening-audio` bucket for Listening MP3s)
 8. `migrations/20261213000300_fix_it_drills.sql` (Fix-it drills: `users.xp_total`, `drill_sessions`, `complete_drill_session()` for XP, streak, weak spots and Vault dates)
+9. `migrations/20261215000000_listening_audio_manifest.sql` (the bucket can hold the recordings manifest)
+10. `migrations/20261215000100_user_seen_content.sql` (what each student has already seen, so Quick Band Check sets and daily-plan tests don't repeat)
 
 ### Human-voice Listening audio (Microsoft Azure Speech)
 
@@ -30,17 +32,23 @@ questions it was made for. Until a recording exists, the app uses the bundled Ko
      LISTENING_ADMIN_TOKEN=<any long password you make up>
    ```
 3. Deploy: `npx supabase functions deploy listening-audio --no-verify-jwt`
-4. Make the recordings (about 4,000 characters of the free 500,000 a month):
+4. Make the recordings. Every script is voiced in 4 accents (its own, plus three of British,
+   Australian, American, Irish, Canadian, New Zealand); the app plays the next accent on each
+   attempt. All 15 scripts x 4 accents is about 45,000 characters of the free 500,000 a month.
+   Each call makes up to 8 recordings (Edge Functions have a time limit), so repeat it until the
+   reply says `"remaining": 0`:
    ```bash
    curl -X POST https://<ref>.supabase.co/functions/v1/listening-audio \
      -H "Authorization: Bearer <LISTENING_ADMIN_TOKEN>" -H "Content-Type: application/json" \
-     -d '{"mode":"all"}'
+     -d '{"mode":"missing"}'
    ```
-   `{"mode":"missing"}` only voices new or changed scripts (run it after adding Listening rows),
+   `{"mode":"missing"}` only voices new or changed scripts and accents (run it after adding Listening rows),
+   `{"mode":"all"}` redoes everything (costs the full 45,000 characters), add `"versions": 2..6` to change the accent count,
    `{"mode":"id","id":"<tests_bank id>"}` one test, `{"mode":"voices"}` lists your region's English voices.
    The reply lists each file and the voices used; "notes" shows any voice that fell back.
 
-Voices per test live in `src/content/listening/scripts.json` (`azure`); copy that file to
+Voices per test live in `src/content/listening/scripts.json` (`azure` for the first version, `cast`
+gives each speaker's gender for the other accents); copy that file to
 `supabase/functions/listening-audio/scripts.json` after editing and run
 `npx tsx scripts/listening-audio/verify.ts`.
 

@@ -3,12 +3,13 @@
  * already targets this student's weak spots (e.g. True/False/Not Given, Detail Listening).
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { LISTENING, READING } from "@/content/diagnostic";
+import { diagnosticSets } from "@/content/diagnostic";
 import { useDiagnosticStore } from "@/store/useDiagnosticStore";
 
 export async function saveDiagnosticWeaknesses(sb: SupabaseClient, userId: string): Promise<void> {
   const d = useDiagnosticStore.getState();
   if (!d.scores) return;
+  const { listening: LISTENING, reading: READING } = diagnosticSets(d.picks);
   const rows: { module: string; tag: string; attempts: number; mistakes: number }[] = [];
   if (!d.skipped?.listening) {
     const wrong = LISTENING.questions.filter((q, i) => d.listeningAnswers[i] !== q.answer).length;

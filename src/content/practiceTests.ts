@@ -56,6 +56,31 @@ export type FullTest = PracticeTest & {
   speaking?: SpeakingScript;
 };
 
+/** A Listening sample whose script (and recordings) live in src/content/listening/scripts.json. */
+function listeningTest(
+  id: string,
+  title: string,
+  difficulty: FullTest["difficulty"],
+  test_type: FullTest["test_type"],
+  skill_tags: string[],
+  questions: TestQuestion[],
+): FullTest {
+  const transcript = listeningScriptFor(id);
+  return {
+    id,
+    module: "listening",
+    title,
+    difficulty,
+    test_type,
+    questionCount: questions.length,
+    skill_tags,
+    timeLimitSeconds: 8 * 60,
+    audioSeconds: listeningSecondsFor(id) ?? Math.round((transcript ?? "").split(/\s+/).length / 2.5 + 5),
+    transcript,
+    questions,
+  };
+}
+
 const LISTENING_TESTS: FullTest[] = [
   {
     id: "sample-listening-riverside",
@@ -97,6 +122,45 @@ const LISTENING_TESTS: FullTest[] = [
       { id: "s6", kind: "gap", prompt: "Before the first session, fill in a ______ form.", answer: "health", wordLimit: "ONE WORD ONLY", skill_tag: "form_completion" },
     ],
   },
+  listeningTest("sample-listening-homestay", "Homestay Booking Form", "easy", "general", ["form_completion", "spelling_names", "numbers_and_times"], [
+    { id: "h1", kind: "gap", prompt: "Surname: ______", answer: "Rashid", wordLimit: "ONE WORD ONLY", skill_tag: "spelling_names" },
+    { id: "h2", kind: "gap", prompt: "Age: ______", answer: "23", accepted: ["23", "twenty-three", "twenty three"], wordLimit: "A NUMBER", skill_tag: "numbers_and_times" },
+    { id: "h3", kind: "gap", prompt: "Length of stay: ______ weeks", answer: "12", accepted: ["12", "twelve"], wordLimit: "A NUMBER", skill_tag: "numbers_and_times" },
+    { id: "h4", kind: "gap", prompt: "Diet: vegetarian, and no ______", answer: "eggs", accepted: ["eggs", "egg"], wordLimit: "ONE WORD ONLY", skill_tag: "form_completion" },
+    { id: "h5", kind: "mcq", prompt: "Where do most host families live?", options: ["Greenfield", "Northgate", "Southfield"], answer: "Northgate", skill_tag: "detail_listening" },
+    { id: "h6", kind: "mcq", prompt: "What kind of family does Ahmed want?", options: ["With children", "Without children", "With pets"], answer: "Without children", skill_tag: "detail_listening" },
+    { id: "h7", kind: "gap", prompt: "Weekly fee: £______", answer: "160", accepted: ["160", "£160", "one hundred and sixty", "one hundred sixty"], wordLimit: "A NUMBER", skill_tag: "numbers_and_times" },
+    { id: "h8", kind: "gap", prompt: "Meal not included: ______", answer: "lunch", wordLimit: "ONE WORD ONLY", skill_tag: "form_completion" },
+  ]),
+  listeningTest("sample-listening-cycling", "Coastal Bike Tour Briefing", "medium", "general", ["note_completion", "detail_listening", "numbers_and_times"], [
+    { id: "c1", kind: "gap", prompt: "Total distance: about ______ kilometres", answer: "25", accepted: ["25", "twenty-five", "twenty five"], wordLimit: "A NUMBER", skill_tag: "numbers_and_times" },
+    { id: "c2", kind: "mcq", prompt: "What should riders do if their helmet moves?", options: ["Tighten the straps", "Ask for a smaller one", "Wear a cap underneath"], answer: "Ask for a smaller one", skill_tag: "detail_listening" },
+    { id: "c3", kind: "gap", prompt: "The big hill comes just after the ______.", answer: "lighthouse", wordLimit: "ONE WORD ONLY", skill_tag: "map_labelling" },
+    { id: "c4", kind: "mcq", prompt: "What can people often see at Pelican Point?", options: ["Whales", "Dolphins", "Seals"], answer: "Dolphins", skill_tag: "detail_listening" },
+    { id: "c5", kind: "gap", prompt: "Lunch is at a seafood restaurant in ______ Bay.", answer: "Stanton", wordLimit: "ONE WORD ONLY", skill_tag: "spelling_names" },
+    { id: "c6", kind: "mcq", prompt: "What is NOT included in the ticket?", options: ["Lunch", "Drinks", "The bike"], answer: "Drinks", skill_tag: "detail_listening" },
+    { id: "c7", kind: "gap", prompt: "Expected return time: ______", answer: "3:30", accepted: ["3:30", "3.30", "half past three", "15:30", "three thirty", "3:30 pm"], wordLimit: "A TIME", skill_tag: "numbers_and_times" },
+    { id: "c8", kind: "gap", prompt: "The emergency number is on the ______ card.", answer: "orange", wordLimit: "ONE WORD ONLY", skill_tag: "note_completion" },
+  ]),
+  listeningTest("sample-listening-city-birds", "Lecture: How Birds Adapt to Cities", "hard", "academic", ["note_completion", "detail_listening", "numbers_and_times"], [
+    { id: "u1", kind: "gap", prompt: "Cities offer a steady supply of seeds and ______ in winter.", answer: "scraps", wordLimit: "ONE WORD ONLY", skill_tag: "note_completion" },
+    { id: "u2", kind: "gap", prompt: "Researchers in ______ found that city robins sing at night.", answer: "Sheffield", wordLimit: "ONE WORD ONLY", skill_tag: "spelling_names" },
+    { id: "u3", kind: "mcq", prompt: "How do great tits sing in noisy areas?", options: ["At night", "At a higher pitch", "More quietly"], answer: "At a higher pitch", skill_tag: "detail_listening" },
+    { id: "u4", kind: "mcq", prompt: "Where do peregrine falcons naturally nest?", options: ["On cliffs", "In trees", "On the ground"], answer: "On cliffs", skill_tag: "detail_listening" },
+    { id: "u5", kind: "gap", prompt: "Breeding pairs of peregrines in London: more than ______", answer: "30", accepted: ["30", "thirty"], wordLimit: "A NUMBER", skill_tag: "numbers_and_times" },
+    { id: "u6", kind: "gap", prompt: "Window collisions kill up to one ______ birds a year in the US.", answer: "billion", wordLimit: "ONE WORD ONLY", skill_tag: "note_completion" },
+    { id: "u7", kind: "gap", prompt: "Some architects use ______ glass that birds can see.", answer: "patterned", wordLimit: "ONE WORD ONLY", skill_tag: "note_completion" },
+    { id: "u8", kind: "gap", prompt: "Reading for next week: chapter ______", answer: "4", accepted: ["4", "four"], wordLimit: "A NUMBER", skill_tag: "numbers_and_times" },
+  ]),
+  listeningTest("sample-listening-project", "Students Plan a Presentation", "medium", "academic", ["detail_listening", "numbers_and_times", "multiple_choice"], [
+    { id: "p1", kind: "gap", prompt: "Presentation date: ______ May", answer: "22", accepted: ["22", "22nd", "twenty-second", "twenty second"], wordLimit: "A NUMBER", skill_tag: "numbers_and_times" },
+    { id: "p2", kind: "gap", prompt: "Time for questions: ______ minutes", answer: "5", accepted: ["5", "five"], wordLimit: "A NUMBER", skill_tag: "numbers_and_times" },
+    { id: "p3", kind: "gap", prompt: "Customers surveyed: ______", answer: "90", accepted: ["90", "ninety"], wordLimit: "A NUMBER", skill_tag: "numbers_and_times" },
+    { id: "p4", kind: "mcq", prompt: "What was the customers' main complaint?", options: ["The prices", "The long queues", "The menu"], answer: "The long queues", skill_tag: "multiple_choice" },
+    { id: "p5", kind: "mcq", prompt: "Who will make the slides?", options: ["Lena", "Marco", "Both of them"], answer: "Lena", skill_tag: "multiple_choice" },
+    { id: "p6", kind: "gap", prompt: "Maximum length of the handout: ______ page", answer: "one", accepted: ["one", "1"], wordLimit: "ONE WORD OR A NUMBER", skill_tag: "detail_listening" },
+    { id: "p7", kind: "gap", prompt: "Practice on Thursday at ______ o'clock", answer: "three", accepted: ["three", "3", "3:00", "3 pm"], wordLimit: "ONE WORD OR A NUMBER", skill_tag: "numbers_and_times" },
+  ]),
 ];
 
 const READING_TESTS: FullTest[] = [

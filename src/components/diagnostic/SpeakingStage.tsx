@@ -4,7 +4,7 @@ import { Animated, Easing, StyleSheet, Text, View } from "react-native";
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from "expo-audio";
 import Svg, { Path, Rect } from "react-native-svg";
 import { SPEAKING } from "@/content/diagnostic";
-import { useDiagnosticStore } from "@/store/useDiagnosticStore";
+import { useDiagnosticSets, useDiagnosticStore } from "@/store/useDiagnosticStore";
 import { colors, fonts } from "@/theme/tokens";
 import { MicIcon, TimerIcon } from "./bandCheckIcons";
 import { KiloPrompt } from "./QuestionBlock";
@@ -89,6 +89,7 @@ export function useSpeakingRecorder() {
 }
 
 export function SpeakingStage({ controls }: { controls: ReturnType<typeof useSpeakingRecorder> }) {
+  const card = useDiagnosticSets().speaking;
   const { recording, elapsed, error, start, stop } = controls;
   const pulse = useRef(new Animated.Value(0)).current;
 
@@ -105,7 +106,7 @@ export function SpeakingStage({ controls }: { controls: ReturnType<typeof useSpe
 
   return (
     <>
-      <KiloPrompt prompt={SPEAKING.prompt} />
+      <KiloPrompt prompt={card.prompt} />
 
       <View style={styles.cue}>
         <View style={styles.cueTop}>
@@ -116,7 +117,7 @@ export function SpeakingStage({ controls }: { controls: ReturnType<typeof useSpe
           </View>
         </View>
         <View style={{ gap: 16 }}>
-          {SPEAKING.cues.map((c) => (
+          {card.cues.map((c) => (
             <View key={c} style={styles.bulletRow}>
               <View style={styles.bullet} />
               <Text style={styles.bulletText}>{c}</Text>

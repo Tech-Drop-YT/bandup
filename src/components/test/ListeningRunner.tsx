@@ -11,7 +11,7 @@ import type { FullTest } from "@/content/practiceTests";
 import { resetPlaybackRouting } from "@/lib/audioMode";
 import { estimateSeconds, preloadVoices, speakScript, type SpeechHandle } from "@/lib/listeningVoice";
 import { bundledListeningAudio } from "@/content/listening/audio";
-import { cacheRecording, humanRecordingFor } from "@/lib/listeningAudioCache";
+import { advanceListeningTurn, cacheRecording, humanRecordingFor } from "@/lib/listeningAudioCache";
 import { colors, fonts } from "@/theme/tokens";
 import { ObjectiveQuestions } from "./ObjectiveQuestions";
 import { TestShell, confirmLeave, fmtClock, useCountdown } from "./TestShell";
@@ -115,6 +115,7 @@ function useSinglePlay(test: FullTest) {
   const play = async () => {
     if (phase !== "ready" || loading) return; // single-play lock
     setPhase("playing");
+    advanceListeningTurn(test.id); // the next attempt hears another accent
     startedAt.current = Date.now();
     await resetPlaybackRouting();
     tick.current = setInterval(() => {

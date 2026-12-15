@@ -3,7 +3,7 @@
  * diagnostic cannot be gamed. Swap `scoreDiagnostic` for a Supabase Edge
  * Function call in Step 4; the input and output shapes stay the same.
  */
-import { LISTENING, READING, SPEAKING, type TfngAnswer } from "@/content/diagnostic";
+import type { ListeningSet, ReadingSet, SpeakingSet, TfngAnswer } from "@/content/diagnostic";
 
 export type SkillScores = {
   listening: number;
@@ -48,14 +48,14 @@ export function bandFromCorrect(correct: number, total: number): number {
   return toHalfBand((correct / total) * 9);
 }
 
-export function scoreListening(answers: (number | null)[]): number {
-  const correct = LISTENING.questions.filter((q, i) => answers[i] === q.answer).length;
-  return bandFromCorrect(correct, LISTENING.questions.length);
+export function scoreListening(set: ListeningSet, answers: (number | null)[]): number {
+  const correct = set.questions.filter((q, i) => answers[i] === q.answer).length;
+  return bandFromCorrect(correct, set.questions.length);
 }
 
-export function scoreReading(answers: (TfngAnswer | null)[]): number {
-  const correct = READING.questions.filter((q, i) => answers[i] === q.answer).length;
-  return bandFromCorrect(correct, READING.questions.length);
+export function scoreReading(set: ReadingSet, answers: (TfngAnswer | null)[]): number {
+  const correct = set.questions.filter((q, i) => answers[i] === q.answer).length;
+  return bandFromCorrect(correct, set.questions.length);
 }
 
 export function countWords(text: string): number {
@@ -98,8 +98,8 @@ export function scoreWriting(text: string): number {
   return toHalfBand(Math.min(7.5, 2 + lengthScore + diversity + linkers + structure));
 }
 
-export function scoreSpeaking(uri: string | null, durationSec: number, skipped: boolean, allowSimulated = false): number {
-  if (skipped || durationSec < SPEAKING.minSeconds) return 0;
+export function scoreSpeaking(set: SpeakingSet, uri: string | null, durationSec: number, skipped: boolean, allowSimulated = false): number {
+  if (skipped || durationSec < set.minSeconds) return 0;
   if (!uri && !allowSimulated) return 0;
   // Placeholder until the recording is transcribed and scored by the AI examiner:
   // sustained speech earns more, capped at 6.5 for a local estimate.
@@ -108,10 +108,10 @@ export function scoreSpeaking(uri: string | null, durationSec: number, skipped: 
   return toHalfBand(Math.min(6.5, base + sustained * 3));
 }
 
-export function scoreDiagnostic(input: DiagnosticInput): SkillScores {
-  const listening = input.skipped.listening ? 0 : scoreListening(input.listeningAnswers);
-  const reading = input.skipped.reading ? 0 : scoreReading(input.readingAnswers);
+export function scoreDiagnostic(sets: { listening: ListeningSet; reading: ReadingSet; speaking: SpeakingSet }, input: DiagnosticInput): SkillScores {
+  const listening = input.skipped.listening ? 0 : scoreListening(sets.listening, input.listeningAnswers);
+  const reading = input.skipped.reading ? 0 : scoreReading(sets.reading, input.readingAnswers);
   const writing = input.skipped.writing ? 0 : scoreWriting(input.writingText);
-  const speaking = scoreSpeaking(input.speakingAudioUri, input.speakingDurationSec, input.skipped.speaking, input.allowSimulatedSpeaking);
+  const speaking = scoreSpeaking(sets.speaking, input.speakingAudioUri, input.speakingDurationSec, input.skipped.speaking, input.allowSimulatedSpeaking);
   return { listening, reading, writing, speaking, overall: overallBand([listening, reading, writing, speaking]) };
 }

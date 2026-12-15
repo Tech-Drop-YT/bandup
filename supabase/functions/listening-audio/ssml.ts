@@ -60,3 +60,61 @@ export function seeded(key: string): () => number {
   return () => ((x = (Math.imul(x ^ (x >>> 15), 2246822507) + 0x6d2b79f5) >>> 0) % 10000) / 10000;
 }
 
+
+// ---------------------------------------------------------------------------
+// Accent versions: every script is also voiced in other English accents, as in the real
+// IELTS test (British, Australian, North American, Irish, New Zealand). The app plays the next
+// version on each attempt, so a retake never sounds the same.
+// ---------------------------------------------------------------------------
+
+export type Gender = "f" | "m";
+export type Accent = { code: string; label: string; f: string[]; m: string[] };
+
+export const ACCENTS: Accent[] = [
+  { code: "GB", label: "British", f: ["en-GB-SoniaNeural", "en-GB-LibbyNeural", "en-GB-AdaMultilingualNeural"], m: ["en-GB-RyanNeural", "en-GB-ThomasNeural", "en-GB-OllieMultilingualNeural"] },
+  { code: "AU", label: "Australian", f: ["en-AU-NatashaNeural", "en-AU-AnnetteNeural"], m: ["en-AU-WilliamNeural", "en-AU-DuncanNeural"] },
+  { code: "US", label: "American", f: ["en-US-AvaMultilingualNeural", "en-US-EmmaMultilingualNeural", "en-US-JennyNeural"], m: ["en-US-AndrewMultilingualNeural", "en-US-BrianMultilingualNeural", "en-US-GuyNeural"] },
+  { code: "IE", label: "Irish", f: ["en-IE-EmilyNeural"], m: ["en-IE-ConnorNeural"] },
+  { code: "CA", label: "Canadian", f: ["en-CA-ClaraNeural"], m: ["en-CA-LiamNeural"] },
+  { code: "NZ", label: "New Zealand", f: ["en-NZ-MollyNeural"], m: ["en-NZ-MitchellNeural"] },
+];
+/** Safe voices every Azure region has: the last try for any speaker. */
+const SAFE: Record<Gender, string> = { f: "en-GB-SoniaNeural", m: "en-GB-RyanNeural" };
+
+/** Accent of a script's first version, from its "lang" ("en-gb" -> British). */
+export function baseAccent(lang: string | undefined, voices: string[] = []): Accent {
+  const code = (lang?.split("-")[1] ?? voices[0]?.split("-")[1] ?? "GB").toUpperCase();
+  return ACCENTS.find((a) => a.code === code) ?? ACCENTS[0];
+}
+
+const FEMALE = /^(woman|girl|mother|mum|mom|she|lucy|kate|helen|clara|lena|priya|emma|sarah|anna|maria|sophie|julia|laura|emily|grace|olivia|amy|jane|mary|lisa|rachel|hannah|zara|aisha|fatima|receptionist|coordinator|librarian|tutor)$/;
+const MALE = /^(man|boy|father|dad|he|sam|omar|daniel|marco|jack|tom|james|john|david|peter|paul|mark|ahmed|ali|ben|chris|mike|michael|robert|steve|adam|lecturer|professor|guide|agent)$/;
+
+/** Speaker -> gender: the script's "cast" first, else a guess from the label, else alternating. */
+export function genders(speakers: string[], cast: Record<string, string> = {}): Record<string, Gender> {
+  const out: Record<string, Gender> = {};
+  speakers.forEach((s, i) => {
+    const c = cast[s];
+    out[s] = c === "f" || c === "m" ? c : FEMALE.test(s) ? "f" : MALE.test(s) ? "m" : i % 2 === 0 ? "f" : "m";
+  });
+  return out;
+}
+
+/** Version v (1, 2, ...) of a script: its accent (never the first version's) and a voice list per speaker. */
+export function versionVoices(key: string, speakers: string[], cast: Record<string, string> | undefined, base: Accent, v: number): { accent: Accent; voices: Record<string, string[]> } {
+  const others = ACCENTS.filter((a) => a.code !== base.code);
+  const shift = parseInt(fingerprint(key), 16) % others.length;
+  const accent = others[(shift + v - 1) % others.length];
+  const g = genders(speakers, cast);
+  const used: Record<Gender, number> = { f: 0, m: 0 };
+  const voices: Record<string, string[]> = {};
+  for (const s of speakers) {
+    const gender = g[s];
+    const k = used[gender]++;
+    // Two speakers of the same gender: the second gets the accent's next voice (or the next accent's).
+    const pool = accent[gender];
+    const first = k < pool.length ? pool[k] : others[(shift + v + k) % others.length][gender][0];
+    voices[s] = [...new Set([first, SAFE[gender]])];
+  }
+  return { accent, voices };
+}

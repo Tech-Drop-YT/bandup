@@ -11,7 +11,7 @@
 const data = require("../../src/content/listening/scripts.json");
 const manifest = require("../../assets/audio/listening/manifest.json");
 const { SAMPLE_FULL_TESTS } = require("../../src/content/practiceTests");
-const { LISTENING } = require("../../src/content/diagnostic");
+const { LISTENING, LISTENING_SETS, READING_SETS, WRITING_SETS, SPEAKING_SETS } = require("../../src/content/diagnostic");
 const { bundledListeningAudio } = require("../../src/content/listening/audio");
 
 const words = (s: string) => ` ${s.toLowerCase().replace(/-/g, " ").replace(/[^a-z0-9£]+/g, " ").trim()} `;
@@ -34,6 +34,7 @@ const fail = (msg: string) => {
 };
 
 for (const [id, entry] of Object.entries<any>(data.tests)) {
+  if (!entry.file) continue; // Azure-only (no bundled Kokoro MP3)
   if (!manifest[id]) fail(`${id}: no recording (run generate.py bundle)`);
   if (bundledListeningAudio(id, entry.script) == null) fail(`${id}: no bundled file in audio.ts`);
 }
@@ -45,13 +46,23 @@ for (const t of SAMPLE_FULL_TESTS.filter((t: any) => t.module === "listening")) 
   else console.log(`✓ ${t.id}: ${t.questions.length} answers all said in the recording`);
 }
 
-// Option text may carry a lead-in word ("On the second floor", "At 10 am"): match its key words.
-const DIAG_SAID: string[] = ["second floor", "help desk and the newspaper lounge", "ten", "eight", "café is closed on Sundays"];
-LISTENING.questions.forEach((q: any, i: number) => {
-  if (!said(LISTENING.transcript, [DIAG_SAID[i]])) fail(`diagnostic Q${i + 1}: "${q.options[q.answer]}" not said`);
-});
-if (LISTENING.audio == null) fail("diagnostic: no bundled audio");
-console.log(`✓ diagnostic-library: ${LISTENING.questions.length} answers checked`);
+// Quick Band Check: every question's evidence is said word for word in its set's script.
+for (const set of LISTENING_SETS) {
+  if (set.transcript !== data.tests[set.id]?.script) fail(`${set.id}: transcript is not the script in scripts.json`);
+  set.questions.forEach((q: any, i: number) => {
+    if (!said(set.transcript, [q.evidence])) fail(`${set.id} Q${i + 1}: evidence "${q.evidence}" not said`);
+    if (!q.options[q.answer]) fail(`${set.id} Q${i + 1}: answer index out of range`);
+  });
+  console.log(`✓ ${set.id}: ${set.questions.length} answers checked`);
+}
+if (LISTENING.audio == null) fail("diagnostic: the first set has no bundled (offline) audio");
+const ids = [...LISTENING_SETS, ...READING_SETS, ...WRITING_SETS, ...SPEAKING_SETS].map((s: any) => s.id);
+if (new Set(ids).size !== ids.length) fail("Quick Band Check: duplicate set ids");
+for (const set of READING_SETS) {
+  const answers = new Set(set.questions.map((q: any) => q.answer));
+  if (answers.size < 3) fail(`${set.id}: uses only ${[...answers].join("/")} (mix True, False and Not given)`);
+}
+console.log(`✓ Quick Band Check pools: ${LISTENING_SETS.length} Listening, ${READING_SETS.length} Reading, ${WRITING_SETS.length} Writing, ${SPEAKING_SETS.length} Speaking`);
 
 for (const q of LIBRARY_TOUR.questions) if (!said(data.tests[LIBRARY_TOUR.id].script, [q.answer])) fail(`library tour: "${q.answer}" not said`);
 console.log(`✓ ${LIBRARY_TOUR.id}: ${LIBRARY_TOUR.questions.length} answers said in the recording`);

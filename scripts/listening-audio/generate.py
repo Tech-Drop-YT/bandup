@@ -162,6 +162,8 @@ def fingerprint(entry: dict) -> str:
 
 def load_bundle():
     tests = json.loads(SCRIPTS_JSON.read_text())["tests"]
+    # Entries without "file" are voiced only by Azure (listening-audio Edge Function), not bundled.
+    tests = {k: v for k, v in tests.items() if v.get("file")}
     manifest = json.loads(MANIFEST.read_text()) if MANIFEST.exists() else {}
     return tests, manifest
 

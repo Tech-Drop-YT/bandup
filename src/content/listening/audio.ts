@@ -6,7 +6,7 @@
 import data from "./scripts.json";
 import manifest from "../../../assets/audio/listening/manifest.json";
 
-type Entry = { file: string; script: string };
+type Entry = { file?: string; script: string };
 const TESTS = data.tests as Record<string, Entry>;
 
 /** Metro needs a literal require per file. Keep in step with scripts.json ("file"). */
@@ -32,7 +32,7 @@ const words = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 export function bundledListeningAudio(id: string, transcript?: string | null): number | null {
   const entry = TESTS[id];
   if (!entry) return null;
-  const file = FILES[entry.file];
+  const file = entry.file ? FILES[entry.file] : undefined;
   if (file == null) return null;
   if (transcript && words(transcript) !== words(entry.script)) {
     console.warn(`[listening] ${id}: script changed since its recording was made; not using the bundled audio`);

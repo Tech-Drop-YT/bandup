@@ -1,5 +1,5 @@
 {
-  "_about": "Single source of truth for Listening scripts that ship with bundled MP3s. The app imports these scripts, and scripts/listening-audio/generate.py turns each one into assets/audio/listening/<file>.mp3. Edit a script here, then re-run the generator (it refuses to leave a stale MP3). 'say' rewrites words only for the voice (the app never shows it). 'voices' maps a speaker label ('Name:' at the start of a line) to a Kokoro voice; 'narrator' covers lines without a label. 'azure' lists Microsoft Azure Speech voices per speaker, best first (the listening-audio Edge Function tries them in order); 'style' is an optional Azure speaking style.",
+  "_about": "Single source of truth for Listening scripts that ship with bundled MP3s. The app imports these scripts, and scripts/listening-audio/generate.py turns each one into assets/audio/listening/<file>.mp3. Edit a script here, then re-run the generator (it refuses to leave a stale MP3). 'say' rewrites words only for the voice (the app never shows it). 'voices' maps a speaker label ('Name:' at the start of a line) to a Kokoro voice; 'narrator' covers lines without a label. 'azure' lists Microsoft Azure Speech voices per speaker, best first (the listening-audio Edge Function tries them in order); 'style' is an optional Azure speaking style. 'cast' gives each speaker's gender (f/m): the Edge Function voices every script in several accents (UK, US, Australian, Canadian, Irish, New Zealand) from it, and the app rotates the accent on each attempt. Entries without 'file' have no bundled Kokoro MP3 (Azure recordings only).",
   "tests": {
     "diagnostic-library": {
       "file": "diagnostic-library.mp3",
@@ -13,6 +13,9 @@
           "en-GB-OllieMultilingualNeural",
           "en-GB-RyanNeural"
         ]
+      },
+      "cast": {
+        "narrator": "m"
       }
     },
     "sample-listening-riverside": {
@@ -31,6 +34,9 @@
           "en-US-AvaMultilingualNeural",
           "en-US-AvaNeural"
         ]
+      },
+      "cast": {
+        "narrator": "f"
       }
     },
     "sample-listening-sports": {
@@ -52,6 +58,10 @@
           "en-US-AndrewMultilingualNeural",
           "en-US-GuyNeural"
         ]
+      },
+      "cast": {
+        "receptionist": "f",
+        "daniel": "m"
       }
     },
     "6209d6f7-f8e6-4a7a-b5ff-a41a76c7c7d3": {
@@ -67,7 +77,188 @@
           "en-GB-AdaMultilingualNeural",
           "en-GB-SoniaNeural"
         ]
+      },
+      "cast": {
+        "narrator": "f"
       }
+    },
+    "diag-gym": {
+      "title": "Joining a gym",
+      "lang": "en-gb",
+      "cast": {
+        "receptionist": "f",
+        "sam": "m"
+      },
+      "azure": {
+        "receptionist": [
+          "en-GB-SoniaNeural"
+        ],
+        "sam": [
+          "en-GB-RyanNeural"
+        ]
+      },
+      "script": "Receptionist: Good afternoon, Parkside Leisure Centre. How can I help?\nSam: Hi, I'm thinking of joining the gym. What does membership cost?\nReceptionist: The standard plan is thirty pounds a month. If you only come before four in the afternoon, the off-peak plan is twenty-two pounds.\nSam: Off-peak suits me, I work evenings. Is there a joining fee?\nReceptionist: Normally there's a fifteen-pound fee, but this month it's free.\nSam: Great. And are classes included?\nReceptionist: Yoga and spinning are included. Swimming lessons cost extra.\nSam: When could I start?\nReceptionist: You'll need a short induction with a trainer first. The next free slot is Thursday at eleven.\nSam: Thursday at eleven is perfect."
+    },
+    "diag-ferry": {
+      "title": "A ferry announcement",
+      "lang": "en-gb",
+      "cast": {
+        "narrator": "m"
+      },
+      "azure": {
+        "narrator": [
+          "en-GB-ThomasNeural",
+          "en-GB-RyanNeural"
+        ]
+      },
+      "script": "Good morning, passengers, and welcome aboard the Island Star, sailing to Brightwater Bay. Our crossing today will take about fifty minutes, ten minutes longer than usual because of strong winds. The café on deck two is open now and serves hot breakfasts until half past nine. For safety, the outside decks will stay closed until we leave the harbour. Passengers travelling with bicycles should collect them from the lower car deck, not the main entrance. Please remember that the return ferry leaves Brightwater Bay at four o'clock this afternoon. Thank you, and enjoy your journey."
+    },
+    "diag-flat": {
+      "title": "Viewing a flat",
+      "lang": "en-gb",
+      "cast": {
+        "agent": "m",
+        "priya": "f"
+      },
+      "azure": {
+        "agent": [
+          "en-GB-OllieMultilingualNeural",
+          "en-GB-RyanNeural"
+        ],
+        "priya": [
+          "en-GB-LibbyNeural",
+          "en-GB-SoniaNeural"
+        ]
+      },
+      "script": "Agent: So this is the living room. It gets the sun all afternoon.\nPriya: It's lovely. How much is the rent again?\nAgent: Eight hundred and fifty pounds a month, and that includes water, but not electricity.\nPriya: Okay. Is the flat furnished?\nAgent: Partly. There's a sofa and a bed, but you'd need to bring your own desk.\nPriya: That's fine. How far is the station?\nAgent: It's a twelve-minute walk, or there's a bus stop right outside.\nPriya: And what about a deposit?\nAgent: The deposit is one month's rent, paid before you move in. The flat is free from the first of June."
+    },
+    "diag-volunteer": {
+      "title": "A volunteer briefing",
+      "lang": "en-au",
+      "cast": {
+        "narrator": "f"
+      },
+      "azure": {
+        "narrator": [
+          "en-AU-NatashaNeural",
+          "en-GB-SoniaNeural"
+        ]
+      },
+      "script": "Hi everyone, and thanks for volunteering at the Harbour Food Festival this weekend. I'm Kate, the volunteer manager. Please sign in at the blue tent by the main gate every morning before eight thirty. You'll each get a green T-shirt, so we can spot you in the crowd. Most of you will be helping at the information stands, but six people are needed for recycling duty, so speak to me if you're interested. Lunch is provided free at the volunteers' area behind the stage. And one last thing: if it rains, the cooking demonstrations move indoors to the town hall."
+    },
+    "diag-bees": {
+      "title": "A talk about bees",
+      "lang": "en-us",
+      "cast": {
+        "narrator": "m"
+      },
+      "azure": {
+        "narrator": [
+          "en-US-Andrew:DragonHDLatestNeural",
+          "en-US-AndrewMultilingualNeural",
+          "en-US-GuyNeural"
+        ]
+      },
+      "script": "Today I want to talk about why bees matter to farmers. Around one third of the food we eat depends on pollinating insects, and honeybees are the best known. But wild bees are often more efficient. Bumblebees, for example, can fly in cold and cloudy weather, when honeybees stay in the hive. The biggest threat to bees is the loss of wildflower habitats, although pesticides also play a part. Some farmers now plant strips of wildflowers along the edges of their fields. In one study, these strips increased crop yields by around seven percent."
+    },
+    "diag-tutor": {
+      "title": "Talking to a tutor",
+      "lang": "en-gb",
+      "cast": {
+        "tutor": "f",
+        "omar": "m"
+      },
+      "azure": {
+        "tutor": [
+          "en-GB-AdaMultilingualNeural",
+          "en-GB-SoniaNeural"
+        ],
+        "omar": [
+          "en-GB-RyanNeural"
+        ]
+      },
+      "script": "Tutor: Come in, Omar. You wanted to talk about your history essay?\nOmar: Yes. I've been ill this week, so I'm worried about the deadline on Friday.\nTutor: I can give you an extension until next Wednesday. Will that be enough?\nOmar: Yes, thank you. Also, the essay should be two thousand words, is that right?\nTutor: Actually, it's two thousand five hundred, not including the reference list.\nOmar: Oh, I see. And should I hand in a paper copy?\nTutor: No, just upload it to the student portal. And try to use at least five journal articles, not just websites.\nOmar: Okay. Thanks very much."
+    },
+    "diag-radio": {
+      "title": "Weekend events on the radio",
+      "lang": "en-us",
+      "cast": {
+        "narrator": "f"
+      },
+      "azure": {
+        "narrator": [
+          "en-US-Emma:DragonHDLatestNeural",
+          "en-US-EmmaMultilingualNeural",
+          "en-US-JennyNeural"
+        ]
+      },
+      "script": "And now for this weekend's events. The city marathon takes place on Sunday morning, so the High Street will be closed to traffic from six a.m. until two p.m. Drivers are advised to use the ring road instead. On Saturday, the Riverside Market returns with more than eighty stalls selling local food and crafts. Entry is free, but parking costs five dollars for the day. Finally, the science museum is opening a new space exhibition. Tickets usually cost twelve dollars, but children under ten get in free this weekend."
+    },
+    "sample-listening-homestay": {
+      "title": "Booking a homestay",
+      "lang": "en-gb",
+      "cast": {
+        "coordinator": "f",
+        "ahmed": "m"
+      },
+      "azure": {
+        "coordinator": [
+          "en-GB-LibbyNeural",
+          "en-GB-SoniaNeural"
+        ],
+        "ahmed": [
+          "en-GB-RyanNeural"
+        ]
+      },
+      "script": "Coordinator: Good morning, Greenfield Homestay Service. This is Lucy speaking.\nAhmed: Hello, I'm starting a course at the language school next month and I need somewhere to stay.\nCoordinator: Lovely. Let me fill in a form for you. What's your full name?\nAhmed: Ahmed Rashid. That's R, A, S, H, I, D.\nCoordinator: And how old are you, Ahmed?\nAhmed: I'm twenty-three.\nCoordinator: How long will you need the room?\nAhmed: For twelve weeks, from the third of September.\nCoordinator: Do you have any special diet?\nAhmed: I'm vegetarian, and I don't eat eggs either.\nCoordinator: That's fine. Most of our families live in Northgate, which is about twenty minutes from the school by bus. Would you prefer a family with children or without?\nAhmed: Without children, please. I need a quiet place to study.\nCoordinator: Understood. The weekly fee is one hundred and sixty pounds, and that includes breakfast and dinner. Lunch isn't included. Finally, do you have any hobbies we should tell the family about?\nAhmed: I play the guitar, but I'll use headphones."
+    },
+    "sample-listening-cycling": {
+      "title": "Coastal bike tour",
+      "lang": "en-au",
+      "cast": {
+        "narrator": "m"
+      },
+      "azure": {
+        "narrator": [
+          "en-AU-WilliamMultilingualNeural",
+          "en-AU-WilliamNeural",
+          "en-GB-RyanNeural"
+        ]
+      },
+      "script": "G'day everyone, and welcome to Coastal Bike Tours. My name's Jack, and I'll be leading today's ride. We'll cover about twenty-five kilometres, mostly along the flat coastal path, so it's suitable for all levels. Before we set off, please check that your helmet fits properly; if it moves when you shake your head, ask for a smaller one. Your bike has seven gears. Use the lower gears on the one big hill, which comes just after the lighthouse. Our first stop will be at Pelican Point, where you can see dolphins most mornings. We'll have lunch at a seafood restaurant in Stanton Bay. The price of lunch is included in your ticket, but drinks are extra. We should be back here by half past three. If you get separated from the group, call the number on the orange card in your bag. And please remember, we always ride in single file on the road."
+    },
+    "sample-listening-city-birds": {
+      "title": "Lecture: birds in cities",
+      "lang": "en-us",
+      "cast": {
+        "narrator": "f"
+      },
+      "azure": {
+        "narrator": [
+          "en-US-Ava:DragonHDLatestNeural",
+          "en-US-AvaMultilingualNeural",
+          "en-US-AvaNeural"
+        ]
+      },
+      "script": "Good afternoon. Today's lecture looks at how birds adapt to life in cities. You might expect city birds to struggle, but many species are thriving. One reason is food: cities offer a steady supply of seeds and scraps throughout the winter. Noise is a bigger challenge. Researchers in Sheffield found that city robins sing at night, when traffic is quieter, so that other birds can hear them. Great tits, meanwhile, sing at a higher pitch in noisy areas. Buildings also matter. Peregrine falcons, which naturally nest on cliffs, now nest on tall office blocks and cathedrals. In London, there are now more than thirty breeding pairs. However, glass is a serious danger. In the United States alone, collisions with windows kill up to one billion birds every year. Some architects now use patterned glass, which birds can see and avoid. For next week, please read chapter four of your textbook, on migration."
+    },
+    "sample-listening-project": {
+      "title": "Planning a presentation",
+      "lang": "en-gb",
+      "cast": {
+        "lena": "f",
+        "marco": "m"
+      },
+      "azure": {
+        "lena": [
+          "en-GB-SoniaNeural"
+        ],
+        "marco": [
+          "en-GB-ThomasNeural",
+          "en-GB-RyanNeural"
+        ]
+      },
+      "script": "Lena: Marco, have you got a minute to plan our presentation for the business module?\nMarco: Sure. It's on the twentieth of May, isn't it?\nLena: No, they moved it to the twenty-second. We've got fifteen minutes, plus five for questions.\nMarco: Okay. I think we should focus on the café survey. We spoke to ninety customers in total.\nLena: Right, and the main complaint was the long queues at lunchtime, more than the prices.\nMarco: Exactly. So our recommendation could be a mobile ordering app.\nLena: Good idea. I'll do the slides, since I'm quicker with the software. Could you write the handout?\nMarco: Fine. Should it be one page or two?\nLena: The tutor said one page maximum.\nMarco: Okay. Let's practise together on Thursday in the library, say at two o'clock?\nLena: Make it three. I have a lecture until half past two."
     }
   }
 }
