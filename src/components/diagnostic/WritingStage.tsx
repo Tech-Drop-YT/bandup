@@ -1,14 +1,14 @@
 import { StyleSheet, Text, View } from "react-native";
 import { ExamTextInput } from "@/components/ExamTextInput";
-import { WRITING } from "@/content/diagnostic";
 import { countWords } from "@/lib/scoring";
-import { useDiagnosticStore } from "@/store/useDiagnosticStore";
+import { useDiagnosticSets, useDiagnosticStore } from "@/store/useDiagnosticStore";
 import { colors, fonts } from "@/theme/tokens";
 import { KiloPrompt } from "./QuestionBlock";
 
 export function WritingStage({ onFocusInput }: { onFocusInput?: () => void }) {
   const text = useDiagnosticStore((s) => s.writingText);
   const setText = useDiagnosticStore((s) => s.setWritingText);
+  const WRITING = useDiagnosticSets().writing;
   const words = countWords(text);
   const progress = Math.min(1, words / WRITING.targetWords);
 

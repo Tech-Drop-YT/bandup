@@ -20,12 +20,9 @@ export const DIFFICULTY: Record<PracticeTest["difficulty"], { label: string; bg:
   hard: { label: "Hard", bg: "#FAD5A8", fg: "#0C0500" },
 };
 
-/** tests_bank rows, with the sample tests filling any module the bank has nothing for yet. */
+/** tests_bank rows plus the tests that ship in the app, so every skill has a real choice of tests. */
 export function withSamples(dbTests: PracticeTest[]): PracticeTest[] {
-  return MODULES.flatMap((m) => {
-    const rows = dbTests.filter((t) => t.module === m);
-    return rows.length ? rows : SAMPLE_TESTS.filter((t) => t.module === m);
-  });
+  return MODULES.flatMap((m) => [...dbTests.filter((t) => t.module === m), ...SAMPLE_TESTS.filter((t) => t.module === m && !dbTests.some((d) => d.id === t.id))]);
 }
 
 /** Opens the right practice flow for a test. `roadmap` = Home path task index to mark done. */

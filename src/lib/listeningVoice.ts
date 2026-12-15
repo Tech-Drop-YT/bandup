@@ -11,6 +11,7 @@ import * as Speech from "expo-speech";
 
 export type Segment = { speaker: number; text: string; pauseAfterMs: number };
 type VoicePair = { a: string | undefined; b: string | undefined; language: string };
+type VoiceSet = VoicePair & { ranked: Speech.Voice[] };
 
 const RATE = 0.94;
 const PITCH = [1.0, 1.08];
@@ -18,7 +19,7 @@ const PAUSE_SENTENCE = 350;
 const PAUSE_PARAGRAPH = 450;
 const PAUSE_SPEAKER = 600;
 
-let voicesPromise: Promise<VoicePair> | null = null;
+let voicesPromise: Promise<VoiceSet> | null = null;
 
 function scoreVoice(v: Speech.Voice): number {
   const id = `${v.identifier} ${v.name}`.toLowerCase();
@@ -38,7 +39,7 @@ function scoreVoice(v: Speech.Voice): number {
 }
 
 /** Finds the two best English voices once and caches them. Call it when the screen opens. */
-export function preloadVoices(): Promise<VoicePair> {
+export function preloadVoices(): Promise<VoiceSet> {
   if (!voicesPromise) {
     voicesPromise = Speech.getAvailableVoicesAsync()
       .then((all) => {
@@ -47,14 +48,27 @@ export function preloadVoices(): Promise<VoicePair> {
         // Second speaker: a different voice in the same accent if there is one.
         const b = ranked.find((v) => v.identifier !== a?.identifier && v.language === a?.language) ?? ranked.find((v) => v.identifier !== a?.identifier);
         console.log("[voice] using", a?.identifier ?? "system default", "/", b?.identifier ?? "same voice");
-        return { a: a?.identifier, b: b?.identifier, language: a?.language ?? "en-GB" };
+        return { a: a?.identifier, b: b?.identifier, language: a?.language ?? "en-GB", ranked };
       })
       .catch((error) => {
         console.warn("[voice] could not list voices", error);
-        return { a: undefined, b: undefined, language: "en-GB" };
+        return { a: undefined, b: undefined, language: "en-GB", ranked: [] };
       });
   }
   return voicesPromise;
+}
+
+/**
+ * The voice pair for the n-th reading: rotates through the phone's best voices (those within a
+ * point of the top score, at most four), keeping a different voice for the second speaker.
+ */
+function rotate(set: VoiceSet, n: number): VoicePair {
+  const top = set.ranked[0] ? scoreVoice(set.ranked[0]) : 0;
+  const good = set.ranked.filter((v) => scoreVoice(v) >= top - 1).slice(0, 4);
+  if (good.length < 2) return set;
+  const a = good[n % good.length];
+  const b = good.find((v) => v.identifier !== a.identifier && v.language === a.language) ?? good.find((v) => v.identifier !== a.identifier);
+  return { a: a.identifier, b: b?.identifier, language: a.language };
 }
 
 const LABEL = /^\s*([A-Z][A-Za-z.' ]{0,24}|Speaker [A-Z0-9]|Man|Woman|Narrator)\s*:\s*/;
@@ -104,7 +118,7 @@ export type SpeechHandle = { stop: () => void };
  * Reads the script sentence by sentence. onDone fires once, after the last sentence
  * (or after a failure, so the test never hangs).
  */
-export function speakScript(script: string, opts: { onStart?: () => void; onDone: () => void }): SpeechHandle {
+export function speakScript(script: string, opts: { onStart?: () => void; onDone: () => void; voiceTurn?: number }): SpeechHandle {
   let stopped = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let finished = false;
@@ -116,7 +130,9 @@ export function speakScript(script: string, opts: { onStart?: () => void; onDone
   const segments = splitScript(script);
 
   void (async () => {
-    const voices = await preloadVoices();
+    // Listening passes its saved attempt count, so a retake (even after a restart) gets another voice.
+    const all = await preloadVoices();
+    const voices = opts.voiceTurn != null ? rotate(all, opts.voiceTurn) : all;
     await Speech.stop();
     const say = (i: number, fallback: boolean) => {
       if (stopped) return;

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { READING, TFNG_OPTIONS } from "@/content/diagnostic";
-import { useDiagnosticStore } from "@/store/useDiagnosticStore";
+import { TFNG_OPTIONS } from "@/content/diagnostic";
+import { useDiagnosticSets, useDiagnosticStore } from "@/store/useDiagnosticStore";
 import { colors, fonts } from "@/theme/tokens";
 import { QuestionBlock } from "./QuestionBlock";
 
@@ -10,6 +10,7 @@ export function ReadingStage() {
   const answers = useDiagnosticStore((s) => s.readingAnswers);
   const answer = useDiagnosticStore((s) => s.answerReading);
   const [expanded, setExpanded] = useState(false);
+  const READING = useDiagnosticSets().reading;
   const q = READING.questions[questionIndex];
   const selected = answers[questionIndex];
 

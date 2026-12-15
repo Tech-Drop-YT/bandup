@@ -9,6 +9,7 @@ import { useEffect, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
 import { MODULES, humanizeTag, latestBands, type Attempt, type Module, type PracticeTest, type RoadmapTask, type Weakness } from "@/lib/dashboard";
 import { SAMPLE_TESTS } from "@/content/practiceTests";
+import { freshFirst, testKey } from "@/lib/freshContent";
 import { todayKey, useRoadmapStore } from "@/store/useRoadmapStore";
 
 const LABEL: Record<Module, string> = { listening: "Listening", reading: "Reading", writing: "Writing", speaking: "Speaking" };
@@ -72,7 +73,7 @@ export function buildPersonalizedTasks({ attempts, weaknesses, tests, diagnostic
   for (const m of MODULES) if (bands[m] == null && diagnostic?.[m] != null) bands[m] = Number(diagnostic[m]);
   const pool = MODULES.flatMap((m) => {
     const rows = tests.filter((t) => t.module === m);
-    return rows.length ? rows : SAMPLE_TESTS.filter((t) => t.module === m);
+    return [...rows, ...SAMPLE_TESTS.filter((t) => t.module === m && !rows.some((r) => r.id === t.id))];
   });
 
   type Pick = { module: Module; tag?: string; accuracy?: number };
@@ -90,8 +91,9 @@ export function buildPersonalizedTasks({ attempts, weaknesses, tests, diagnostic
     const forModule = pool.filter((t) => t.module === module);
     const matching = tag ? forModule.filter((t) => t.skill_tags.includes(tag)) : [];
     const list = matching.length ? matching : forModule;
-    // Rotate through the bank day by day so the same drill doesn't repeat every morning.
-    const test = list.length ? list[(day + i) % list.length] : undefined;
+    // Tests the student hasn't opened yet come first; among equally fresh ones, rotate by day.
+    const start = list.length ? (day + i) % list.length : 0;
+    const test = freshFirst([...list.slice(start), ...list.slice(0, start)], (t) => testKey(t.id))[0];
     const band = bands[module];
     const objective = module === "listening" || module === "reading";
     let goal: string;

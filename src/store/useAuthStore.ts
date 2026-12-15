@@ -4,6 +4,7 @@ import * as WebBrowser from "expo-web-browser";
 import type { Session, Subscription, User } from "@supabase/supabase-js";
 import { completeOAuth, oauthRedirectUri, parseAuthCallbackUrl } from "@/lib/oauthCallback";
 import { saveDiagnosticWeaknesses } from "@/lib/diagnosticWeakness";
+import { forgetSeenAccount, syncSeenOnce } from "@/lib/freshContent";
 import { getSupabase, requireSupabase } from "@/lib/supabase";
 import { useAppStore } from "@/store/useAppStore";
 import { useDiagnosticStore } from "@/store/useDiagnosticStore";
@@ -137,6 +138,8 @@ function hydrateFromProfile(profile: Profile, userId: string): void {
 async function loadProfile(user: User): Promise<Profile | null> {
   const sb = getSupabase();
   if (!sb) return null;
+  // What this account has already done, so new questions come first (in the background).
+  void syncSeenOnce(user.id);
 
   const { data, error } = await sb.from("users").select("*").eq("id", user.id).maybeSingle<Profile>();
   if (error) {
@@ -406,6 +409,7 @@ export const useAuthStore = create<AuthState>((set, get) => {
     syncSession: (session) => applySession(session),
 
     signOut: async () => {
+      forgetSeenAccount();
       set({ isLoading: true });
       try {
         await getSupabase()?.auth.signOut();

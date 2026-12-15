@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
 import type { Module } from "@/lib/dashboard";
 import { listeningScriptFor, listeningSecondsFor } from "@/content/listening/audio";
+import { recordSeen, testKey } from "@/lib/freshContent";
 import { TFNG_CHOICES, part3ForTopic, isSampleId, sampleTest, type FullTest, type QuestionKind, type TestQuestion, type WritingTaskType } from "@/content/practiceTests";
 
 const DEFAULT_LIMIT: Record<Module, number> = { listening: 8 * 60, reading: 20 * 60, writing: 40 * 60, speaking: 14 * 60 };
@@ -197,9 +198,35 @@ export async function loadFullTest(id: string): Promise<FullTest | null> {
   return test;
 }
 
+/**
+ * A new order of answer choices for this attempt, so a retake can't be done from memory of
+ * "it was the second one". Grading compares the option text, so it is unaffected.
+ * True/False/Not Given keep their fixed order (TFNG_CHOICES); questions keep their order
+ * (IELTS questions follow the recording / passage).
+ */
+export function shuffleOptions(test: FullTest, random: () => number = Math.random): FullTest {
+  const shuffle = <T,>(list: T[]): T[] => {
+    const a = [...list];
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  };
+  return { ...test, questions: test.questions.map((q) => (q.kind === "mcq" && q.options && q.options.length > 1 ? { ...q, options: shuffle(q.options) } : q)) };
+}
+
 /** Loads one test for a screen. `test` stays undefined while loading, null when missing. */
 export function useFullTest(id: string | undefined) {
-  const [test, setTest] = useState<FullTest | null | undefined>(() => (id ? (sampleTest(id) ?? undefined) : null));
+  const [test, setTest] = useState<FullTest | null | undefined>(() => {
+    const sample = id ? sampleTest(id) : null;
+    return sample ? shuffleOptions(sample) : id ? undefined : null;
+  });
+  // Opening a test counts as seeing it: the daily plan offers fresher tests first.
+  const loadedId = test?.id;
+  useEffect(() => {
+    if (id && loadedId === id) recordSeen([testKey(id)]);
+  }, [id, loadedId]);
   useEffect(() => {
     let live = true;
     if (!id) {
@@ -208,7 +235,7 @@ export function useFullTest(id: string | undefined) {
     }
     if (sampleTest(id)) return;
     loadFullTest(id)
-      .then((t) => live && setTest(t))
+      .then((t) => live && setTest(t ? shuffleOptions(t) : t))
       .catch(() => live && setTest(null));
     return () => {
       live = false;

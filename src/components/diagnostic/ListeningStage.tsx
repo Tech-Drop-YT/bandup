@@ -2,10 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
-import { LISTENING } from "@/content/diagnostic";
-import { useDiagnosticStore } from "@/store/useDiagnosticStore";
+import type { ListeningSet } from "@/content/diagnostic";
+import { useDiagnosticSets, useDiagnosticStore } from "@/store/useDiagnosticStore";
 import { resetPlaybackRouting } from "@/lib/audioMode";
-import { cacheRecording, humanRecordingFor } from "@/lib/listeningAudioCache";
+import { advanceListeningTurn, cacheRecording, humanRecordingFor, listeningTurn } from "@/lib/listeningAudioCache";
 import { estimateSeconds, preloadVoices, speakScript, type SpeechHandle } from "@/lib/listeningVoice";
 import { CoverImage } from "@/components/CoverImage";
 import { colors, fonts } from "@/theme/tokens";
@@ -18,7 +18,7 @@ const bg = require("../../../assets/images/diagnostic-listening-bg.jpg");
  * Plays the tour exactly once: no pause, no seek, no replay. With no bundled
  * audio file the tour's own script is read by the AI voice (never another test's script).
  */
-function useSinglePlay() {
+function useSinglePlay(LISTENING: ListeningSet) {
   const started = useDiagnosticStore((s) => s.listeningStarted);
   const finished = useDiagnosticStore((s) => s.listeningFinished);
   const startListening = useDiagnosticStore((s) => s.startListening);
@@ -26,7 +26,7 @@ function useSinglePlay() {
 
   // The human-voice (Azure) recording once it's on the phone; until then the bundled one, so Play is always instant.
   const [human] = useState(() => {
-    const h = humanRecordingFor("diagnostic-library", LISTENING.transcript);
+    const h = humanRecordingFor(LISTENING.id, LISTENING.transcript);
     if (h && !h.local) void cacheRecording(h.uri);
     return h?.local ? h.uri : null;
   });
@@ -56,6 +56,8 @@ function useSinglePlay() {
   const play = async () => {
     if (started) return; // single-play lock
     startListening();
+    const turn = listeningTurn(LISTENING.id);
+    advanceListeningTurn(LISTENING.id, LISTENING.transcript); // a retake hears another accent
     await resetPlaybackRouting();
     if (hasAudio) {
       try {
@@ -72,7 +74,7 @@ function useSinglePlay() {
       setSimulatedElapsed(speechSeconds);
       finishListening();
     };
-    speech.current = speakScript(LISTENING.transcript, { onDone: stopAll });
+    speech.current = speakScript(LISTENING.transcript, { onDone: stopAll, voiceTurn: turn });
     timer.current = setInterval(() => {
       const secs = (Date.now() - t0) / 1000;
       // Safety net if the speech engine never reports "done".
@@ -90,7 +92,8 @@ export function ListeningStage() {
   const questionIndex = useDiagnosticStore((s) => s.questionIndex);
   const answers = useDiagnosticStore((s) => s.listeningAnswers);
   const answer = useDiagnosticStore((s) => s.answerListening);
-  const { started, finished, play, progress } = useSinglePlay();
+  const LISTENING = useDiagnosticSets().listening;
+  const { started, finished, play, progress } = useSinglePlay(LISTENING);
   const q = LISTENING.questions[questionIndex];
 
   return (
