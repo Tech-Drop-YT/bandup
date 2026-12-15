@@ -16,6 +16,7 @@ import { useAuthStore } from "@/store/useAuthStore";
 import { todayKey } from "@/store/useRoadmapStore";
 import { colors, fonts } from "@/theme/tokens";
 import { SAMPLE_VAULT_CARDS } from "@/content/drillSamples";
+import { vaultRowToCard } from "@/lib/drills/vaultRow";
 
 type Card = {
   id: string;
@@ -60,7 +61,7 @@ function Vault() {
     }
     let q = sb
       .from("mistake_vault")
-      .select("id, module, item_type, original_text, corrected_text, explanation, skill_tag, repetitions", { count: "exact" })
+      .select("*", { count: "exact" })
       .eq("user_id", userId)
       .eq("is_archived", false)
       .order("due_date", { ascending: true })
@@ -70,7 +71,7 @@ function Vault() {
     if (error) console.warn("[vault]", error.message);
     const total = all.count ?? 0;
     setTotalSaved(total);
-    setQueue(total === 0 ? SAMPLE_CARDS : ((data ?? []) as Card[]));
+    setQueue(total === 0 ? SAMPLE_CARDS : ((data ?? []) as Record<string, unknown>[]).map((r) => vaultRowToCard<Card>(r)).filter((c): c is Card => c != null));
   }, [userId, showAll]);
 
   useEffect(() => {

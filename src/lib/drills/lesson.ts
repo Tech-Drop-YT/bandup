@@ -10,6 +10,7 @@ import { SAMPLE_VAULT_CARDS } from "@/content/drillSamples";
 import { useAuthStore } from "@/store/useAuthStore";
 import { todayKey } from "@/store/useRoadmapStore";
 import { exercisesForCard, exercisesFromCards, shuffle } from "./generate";
+import { vaultRowToCard } from "./vaultRow";
 import type { ChooseExercise, DrillSource, Exercise, Lesson, VaultCard } from "./types";
 
 export const LESSON_SIZE = 8;
@@ -35,7 +36,8 @@ const TAG_RULES: Record<string, string> = {
   true_false_not_given: "FALSE contradicts the passage; NOT GIVEN is simply not mentioned.",
 };
 
-const SELECT = "id, module, item_type, original_text, corrected_text, explanation, skill_tag";
+// "*": rows from the older app keep the fix in other columns (see vaultRowToCard).
+const SELECT = "*";
 
 async function fetchCards(req: LessonRequest): Promise<VaultCard[]> {
   const sb = getSupabase();
@@ -45,7 +47,7 @@ async function fetchCards(req: LessonRequest): Promise<VaultCard[]> {
   const run = async (q: ReturnType<typeof base>) => {
     const { data, error } = await q.order("due_date", { ascending: true }).limit(12);
     if (error) console.warn("[drills] vault", error.message);
-    return (data ?? []) as VaultCard[];
+    return ((data ?? []) as Record<string, unknown>[]).map((r) => vaultRowToCard(r)).filter((c): c is VaultCard => c != null);
   };
   if (req.attemptId) {
     const rows = await run(base().eq("source_attempt_id", req.attemptId));

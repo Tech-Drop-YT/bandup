@@ -3,6 +3,7 @@
  * No network needed: this is the fallback when the AI can't add fresh sentences, and the
  * source of the "mine" exercises in every lesson.
  */
+import { isUsableCard } from "./vaultRow";
 import type { BuildExercise, ChooseExercise, Exercise, GapExercise, SayExercise, TapFixExercise, VaultCard } from "./types";
 
 /** Words students often swap; used to make believable wrong options. */
@@ -167,7 +168,7 @@ export function isObjectiveCard(card: VaultCard): boolean {
   return card.module === "reading" || card.module === "listening" || /\nYour answer:/.test(card.original_text);
 }
 
-function chooseFrom(card: VaultCard, d: Diff | null): ChooseExercise {
+function chooseFrom(card: VaultCard, d: Diff | null): ChooseExercise | null {
   const wrong = [card.original_text];
   const single = d?.hunks.find((h) => h.c1 - h.c0 === 1);
   if (d && single) {
@@ -177,7 +178,10 @@ function chooseFrom(card: VaultCard, d: Diff | null): ChooseExercise {
     if (alt) wrong.push([...d.corr.slice(0, single.c0), `${alt}${tail}`, ...d.corr.slice(single.c1)].join(" "));
   }
   const { options, answer } = withAnswer(card.corrected_text, wrong, 3);
-  return { id: nextId("choose"), kind: "choose", prompt: "Pick the correct sentence", options, answer, explanation: card.explanation ?? undefined, vaultId: card.id, origin: "mine" };
+  if (options.length < 2 || options.some((o) => !normSentence(o))) return null;
+  // Vault cards are often a phrase ("intellectual things"), not a whole sentence.
+  const prompt = words(card.corrected_text).length >= 4 ? "Pick the correct sentence" : "Pick the better wording";
+  return { id: nextId("choose"), kind: "choose", prompt, options, answer, explanation: card.explanation ?? undefined, vaultId: card.id, origin: "mine" };
 }
 
 function gapFrom(card: VaultCard, d: Diff): GapExercise | null {
@@ -240,6 +244,7 @@ function sayFrom(card: VaultCard): SayExercise | null {
 
 /** Every exercise one card can give, best first for its module. */
 export function exercisesForCard(card: VaultCard): Exercise[] {
+  if (!isUsableCard(card)) return [];
   if (isObjectiveCard(card)) {
     const ex = objectiveExercise(card);
     return ex ? [ex] : [];
