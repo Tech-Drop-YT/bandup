@@ -81,7 +81,14 @@ let tableMissing = false;
 export function recordSeen(keys: string[]) {
   if (!keys.length) return;
   useSeenStore.getState().markSeen(keys, accountId == null);
-  if (accountId) void pushSeen(accountId, keys);
+  const id = accountId;
+  if (!id) return;
+  void pushSeen(id, keys).then((ok) => {
+    if (ok || tableMissing) return;
+    // Upload failed (offline?): queue them, and let the next profile load sync again.
+    useSeenStore.getState().addPending(keys);
+    if (syncedFor === id) syncedFor = null;
+  });
 }
 
 /** True once the rows are on the account. */

@@ -19,6 +19,8 @@ type SeenState = {
 
   markSeen: (keys: string[], signedOut?: boolean) => void;
   clearPending: (keys: string[]) => void;
+  /** Queues keys for the next account sync (an upload that failed). */
+  addPending: (keys: string[]) => void;
   merge: (remote: Record<string, SeenEntry>) => void;
   /** Returns this test's attempt number (0, 1, 2...) and counts the attempt. */
   nextTurn: (id: string) => number;
@@ -42,6 +44,12 @@ export const useSeenStore = create<SeenState>()(
             if (signedOut) pending[k] = true;
           }
           return { seen, pending };
+        }),
+      addPending: (keys) =>
+        set((s) => {
+          const pending = { ...s.pending };
+          for (const k of keys) pending[k] = true;
+          return { pending };
         }),
       clearPending: (keys) =>
         set((s) => {
