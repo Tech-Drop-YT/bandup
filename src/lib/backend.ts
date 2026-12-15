@@ -187,9 +187,9 @@ export function generateDrills(input: {
 
 export type CoachResponse = {
   concept: string;
-  category: import("@/lib/drills/types").CoachCategory;
-  teach: import("@/lib/drills/types").CoachTeach;
-  reteach: import("@/lib/drills/types").CoachTeach;
+  category: import("@/lib/drills/types").CoachCategory | null;
+  teach: import("@/lib/drills/types").CoachTeach | null;
+  reteach: import("@/lib/drills/types").CoachTeach | null;
   items: import("@/lib/drills/types").CoachItem[];
 };
 

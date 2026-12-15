@@ -27,7 +27,7 @@ export function itemKey(item: CoachItem): string {
 
 /** Exercise kinds for "fix" items, rotated so a round never feels like the same task four times. */
 const FIX_KINDS: Record<string, Exercise["kind"][]> = {
-  speaking: ["say", "gap", "build", "tap_fix", "choose"],
+  speaking: ["say", "gap", "build", "choose"],
   default: ["tap_fix", "gap", "build", "choose"],
 };
 

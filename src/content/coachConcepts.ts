@@ -337,7 +337,7 @@ export const CONCEPTS: Concept[] = [
         { wrong: "pho-to-GRAPH-er", right: "pho-TOG-ra-pher" },
         { wrong: "'ship' and 'sheep' sounding the same", right: "ship (short i) vs sheep (long ee)" },
       ],
-      tip: "Long sounds take longer: sheep, leave, full.",
+      tip: "Long sounds take longer: sheep, leave, food.",
     },
     items: [
       { type: "listen", text: "sheep", question: "Which word do you hear?", options: ["sheep", "ship"], answer: "sheep", why: "Long 'ee' sound." },
@@ -377,7 +377,7 @@ export const CONCEPTS: Concept[] = [
     items: [
       { type: "choose", prompt: "TRUE, FALSE or NOT GIVEN?", question: "Passage: The library opens at 8 a.m. on weekdays and at 10 a.m. on Saturdays.\n\nStatement: The library opens later on Saturdays.", options: ["TRUE", "FALSE", "NOT GIVEN"], answer: "TRUE", why: "10 a.m. is later than 8 a.m." },
       { type: "choose", prompt: "TRUE, FALSE or NOT GIVEN?", question: "Passage: The new park was built on land that used to be a car factory.\n\nStatement: The factory closed because of pollution.", options: ["TRUE", "FALSE", "NOT GIVEN"], answer: "NOT GIVEN", why: "The reason it closed isn't given." },
-      { type: "choose", prompt: "TRUE, FALSE or NOT GIVEN?", question: "Passage: Only a small number of students chose the evening course.\n\nStatement: The evening course was the most popular option.", options: ["TRUE", "FALSE", "NOT GIVEN"], answer: "FALSE", why: "'A small number' contradicts 'most popular'." },
+      { type: "choose", prompt: "TRUE, FALSE or NOT GIVEN?", question: "Passage: The evening course was the least popular option; only a few students chose it.\n\nStatement: The evening course was the most popular option.", options: ["TRUE", "FALSE", "NOT GIVEN"], answer: "FALSE", why: "'Least popular' contradicts 'most popular'." },
       { type: "choose", prompt: "TRUE, FALSE or NOT GIVEN?", question: "Passage: Bees visit flowers mainly in the morning, when nectar levels are highest.\n\nStatement: Nectar levels peak in the morning.", options: ["TRUE", "FALSE", "NOT GIVEN"], answer: "TRUE", why: "'Highest' = 'peak'." },
       { type: "choose", prompt: "TRUE, FALSE or NOT GIVEN?", question: "Passage: The ship was carrying tea and silk when it sank in 1872.\n\nStatement: Everyone on board survived.", options: ["TRUE", "FALSE", "NOT GIVEN"], answer: "NOT GIVEN", why: "Survivors aren't mentioned." },
       { type: "choose", prompt: "TRUE, FALSE or NOT GIVEN?", question: "Passage: Unlike its competitors, the company has never advertised on television.\n\nStatement: The company has run TV adverts.", options: ["TRUE", "FALSE", "NOT GIVEN"], answer: "FALSE", why: "'Never advertised on television' clashes." },
@@ -471,7 +471,7 @@ export const CONCEPTS: Concept[] = [
       tip: "Count the question parts. Each needs its own paragraph.",
     },
     items: [
-      { type: "choose", prompt: "Pick the best Task 1 overview", question: "The chart shows car, bus and bike use from 2000 to 2020.", options: ["Overall, car use rose steadily, while bus and bike use declined.", "In 2000, 40% used cars.", "I think cars are bad for the environment."], answer: "Overall, car use rose steadily, while bus and bike use declined.", why: "An overview sums up the main trends without numbers." },
+      { type: "choose", prompt: "Pick the best Task 1 overview", question: "A chart shows car use going from 40% to 65% between 2000 and 2020, while bus use fell from 35% to 20% and bike use from 25% to 15%.", options: ["Overall, car use rose steadily, while bus and bike use declined.", "In 2000, 40% used cars.", "I think cars are bad for the environment."], answer: "Overall, car use rose steadily, while bus and bike use declined.", why: "An overview sums up the main trends without numbers." },
       { type: "choose", prompt: "Which sentence develops the idea best?", question: "Idea: Working from home saves time.", options: ["Without a daily commute, employees can gain up to two hours a day.", "Working from home is very good.", "Many people work from home."], answer: "Without a daily commute, employees can gain up to two hours a day.", why: "It explains why, with a specific detail." },
       { type: "choose", prompt: "How many parts does this question have?", question: "Some people think university should be free. Discuss both views and give your opinion.", options: ["Three", "Two", "One"], answer: "Three", why: "View one, view two, your opinion." },
       { type: "choose", prompt: "Pick the best topic sentence", question: "Paragraph about the benefits of public transport.", options: ["One major benefit of public transport is that it reduces traffic.", "Buses are blue in my city.", "Public transport exists in many countries."], answer: "One major benefit of public transport is that it reduces traffic.", why: "It states the paragraph's main point." },

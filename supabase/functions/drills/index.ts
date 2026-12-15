@@ -173,7 +173,7 @@ function cleanTeach(v: unknown): Teach | null {
   const explain = clip(t.explain, 400);
   if (!explain) return null;
   const examples = (Array.isArray(t.examples) ? t.examples : [])
-    .map((e) => e as Record<string, unknown>)
+    .map((e) => (e && typeof e === "object" ? (e as Record<string, unknown>) : {}))
     .map((e) => ({ wrong: clip(e.wrong, 200), right: clip(e.right, 200) }))
     .filter((e) => e.wrong && e.right)
     .slice(0, 3);
@@ -259,7 +259,15 @@ async function coach(body: Body) {
 
   const out = await geminiJson<Record<string, unknown>>({ system: COACH_SYSTEM, parts: [{ text: prompt }], temperature: 0.9, thinking: "minimal", timeoutMs: 18_000, deadlineMs: 28_000, maxOutputTokens: 6144 });
 
-  const items = (Array.isArray(out.items) ? out.items : []).map(cleanItem).filter((i): i is Record<string, unknown> => i != null).slice(0, count);
+  // Drop anything the student has already seen (the model sometimes ignores the avoid list).
+  const norm = (v: unknown) => String(v ?? "").toLowerCase().replace(/[^a-z0-9' ]+/g, " ").replace(/\s+/g, " ").trim();
+  const avoided = new Set(avoid.map(norm));
+  const textOf = (i: Record<string, unknown>) => [i.right, i.question, i.text, i.answer].map(norm).filter(Boolean);
+  const items = (Array.isArray(out.items) ? out.items : [])
+    .map(cleanItem)
+    .filter((i): i is Record<string, unknown> => i != null)
+    .filter((i) => !textOf(i).some((t) => avoided.has(t) || [...avoided].some((a) => (a.length > 12 && t.includes(a)) || (t.length > 12 && a.includes(t)))))
+    .slice(0, count);
   const category = CATEGORIES.includes(String(out.category)) ? String(out.category) : null;
   return { concept: clip(out.concept, 60), category, teach: cleanTeach(out.teach), reteach: cleanTeach(out.reteach), items };
 }

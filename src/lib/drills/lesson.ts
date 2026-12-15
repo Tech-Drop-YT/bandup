@@ -103,7 +103,7 @@ type Keyed = Exercise & { key?: string };
 /** Local practice for a concept, least recently seen first. */
 function localPool(conceptId: string, module: Module, exclude: Set<string>): Keyed[] {
   const concept = conceptById(conceptId) ?? CONCEPTS[0];
-  const seen = useCoachStore.getState().seen;
+  const seen = seenFor();
   const items = shuffle(concept.items).filter((i) => !exclude.has(itemKey(i)));
   // Never-seen items first, then the ones seen longest ago.
   items.sort((a, b) => seen.lastIndexOf(itemKey(a)) - seen.lastIndexOf(itemKey(b)));
@@ -122,8 +122,15 @@ function reportExtras(attemptId: string | null | undefined): { words: { word: st
   return { words, exercises };
 }
 
+/** Items this account has seen recently (never another account's). */
+function seenFor(): string[] {
+  return useCoachStore.getState().seen[useAuthStore.getState().user?.id ?? "guest"] ?? [];
+}
+
 /** Builds a coach lesson. Never throws: falls back to the built-in concept library. */
 export async function buildLesson(req: LessonRequest): Promise<Lesson> {
+  // Seen-item history lives in AsyncStorage; wait for it so the first lesson avoids repeats too.
+  if (!useCoachStore.persist.hasHydrated()) await useCoachStore.persist.rehydrate();
   let cards = await fetchCards(req).catch(() => [] as VaultCard[]);
   let sample = false;
   if (!cards.length) {
@@ -166,7 +173,7 @@ export async function buildLesson(req: LessonRequest): Promise<Lesson> {
         concept_hint: concept.name,
         examples: focus.slice(0, 5).map((c) => ({ original_text: c.original_text, corrected_text: c.corrected_text, explanation: c.explanation })),
         pronunciation_words: extras.words,
-        avoid: useCoachStore.getState().seen.slice(-40),
+        avoid: seenFor().slice(-40),
         count: 10,
       });
       const items = (ai.items ?? []).filter(isCoachItem);
@@ -221,11 +228,17 @@ export async function nextRound(lesson: Lesson, shown: Set<string>): Promise<Exe
         skill_tag: lesson.skillTag,
         concept_hint: lesson.coach.concept,
         examples: [],
-        avoid: [...shown, ...useCoachStore.getState().seen.slice(-30)].slice(-60),
+        avoid: [...shown, ...seenFor().slice(-30)].slice(-60),
         count: 6,
         items_only: true,
       });
-      pool = [...pool, ...unused(itemsToExercises((ai.items ?? []).filter(isCoachItem), lesson.module))];
+      const queued = new Set(pool.map((e) => e.key));
+      const more = unused(itemsToExercises((ai.items ?? []).filter(isCoachItem), lesson.module)).filter((e) => {
+        if (!e.key || queued.has(e.key)) return false;
+        queued.add(e.key);
+        return true;
+      });
+      pool = [...pool, ...more];
     } catch (e) {
       console.warn("[drills] more coach items unavailable", e instanceof Error ? e.message : e);
     }

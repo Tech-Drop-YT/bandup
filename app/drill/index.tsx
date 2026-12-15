@@ -28,6 +28,7 @@ import { buildMatches, shuffle } from "@/lib/drills/generate";
 import { MAX_ROUNDS, ROUNDS_TO_MASTER, ROUND_PASS, ROUND_SIZE, buildLesson, finishLesson, lessonXp, nextRound } from "@/lib/drills/lesson";
 import type { CoachTeach, DrillSource, Exercise, Lesson } from "@/lib/drills/types";
 import { MODULES, type Module } from "@/lib/dashboard";
+import { useAuthStore } from "@/store/useAuthStore";
 import { useCoachStore } from "@/store/useCoachStore";
 import { colors, fonts, radius } from "@/theme/tokens";
 
@@ -99,6 +100,7 @@ export default function DrillScreen() {
   const totals = useRef({ exercises: 0, firstTry: 0, mistakes: 0 });
   const vaultQ = useRef<Record<string, number>>({});
   const startedAt = useRef(Date.now());
+  const userId = useAuthStore((s) => s.user?.id ?? null);
 
   const load = useCallback(async () => {
     setPhase("loading");
@@ -230,9 +232,9 @@ export default function DrillScreen() {
     const xp = lessonXp(Math.max(1, t.exercises), t.firstTry, t.mistakes) + (mastered ? 20 : 0);
     setResult({ xp, mastered, seconds, saved: false });
     setPhase("done");
-    finishRoadmap(params.roadmap);
-    useCoachStore.getState().record(lesson.conceptId, mastered, rounds);
-    useCoachStore.getState().markSeen([...shown.current]);
+    // The plan's drill step counts as done once the rule is mastered or every round was tried.
+    if (mastered || rounds >= MAX_ROUNDS) finishRoadmap(params.roadmap);
+    useCoachStore.getState().markSeen(userId, [...shown.current]);
     const saved = await finishLesson({
       module: lesson.module,
       skillTag: lesson.skillTag,
@@ -251,7 +253,7 @@ export default function DrillScreen() {
     const counted = roundItems.filter((e) => !skipped.current.has(e.id));
     const ft = counted.filter((e) => firstTry.current.has(e.id)).length;
     const need = Math.min(ROUND_PASS, Math.max(1, counted.length - 1));
-    const passed = counted.length === 0 || ft >= need;
+    const passed = counted.length > 0 && ft >= need;
     totals.current.exercises += counted.length;
     totals.current.firstTry += ft;
     for (const e of counted) if (e.vaultId) vaultQ.current[e.vaultId] = Math.min(vaultQ.current[e.vaultId] ?? 5, firstTry.current.has(e.id) ? 5 : 2);
@@ -283,7 +285,8 @@ export default function DrillScreen() {
     setAnswer(EMPTY);
     let q = queue;
     // A missed exercise comes back at the end of the round, once it's been explained.
-    if (wasWrong && ex.kind !== "match") q = [...queue, { ...ex }];
+    // Only once: a second miss on the retry moves on, so a round always ends.
+    if (wasWrong && ex.kind !== "match" && !queue.slice(0, pos).some((item) => item.id === ex.id)) q = [...queue, { ...ex }];
     setQueue(q);
     if (pos + 1 >= q.length) endRound();
     else setPos(pos + 1);
