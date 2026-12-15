@@ -49,7 +49,7 @@ export function useReminders(): void {
     // Signed in/out, profile reloaded (streak, last study day), or reminder settings changed.
     subs.push({
       remove: useAuthStore.subscribe((s, prev) => {
-        if (s.user?.id !== prev.user?.id || s.profile !== prev.profile) syncReminders();
+        if (s.initialized !== prev.initialized || s.user?.id !== prev.user?.id || s.profile !== prev.profile) syncReminders();
       }),
     });
     subs.push({

@@ -17,7 +17,7 @@ import { useOnboardingStore } from "@/store/useOnboardingStore";
  */
 const CHANNEL_ID = "default";
 const ID_PREFIX = "bandup-";
-const STATE_KEY = "bandup-reminders-v1";
+const STATE_PREFIX = "bandup-reminders-v1:";
 const RECENT_LIMIT = 30;
 
 type Saved = {
@@ -67,9 +67,17 @@ export async function requestReminderPermission(): Promise<boolean> {
   }
 }
 
+/** One state per account, so a second account on the phone starts fresh. */
+function stateKey(): string | null {
+  const id = useAuthStore.getState().user?.id;
+  return id ? STATE_PREFIX + id : null;
+}
+
 async function readState(): Promise<Saved> {
+  const key = stateKey();
+  if (!key) return { recent: [], scheduled: [] };
   try {
-    const raw = await AsyncStorage.getItem(STATE_KEY);
+    const raw = await AsyncStorage.getItem(key);
     if (raw) return { recent: [], scheduled: [], ...(JSON.parse(raw) as Partial<Saved>) };
   } catch {
     /* fresh state */
@@ -77,9 +85,14 @@ async function readState(): Promise<Saved> {
   return { recent: [], scheduled: [] };
 }
 
+/** Merges with what's stored now, so a lesson finished mid-sync never loses `studiedOn`. */
 async function writeState(s: Saved): Promise<void> {
+  const key = stateKey();
+  if (!key) return;
   try {
-    await AsyncStorage.setItem(STATE_KEY, JSON.stringify(s));
+    const latest = await readState();
+    const studiedOn = [latest.studiedOn, s.studiedOn].filter((d): d is string => !!d).sort().pop();
+    await AsyncStorage.setItem(key, JSON.stringify({ ...s, studiedOn }));
   } catch {
     /* not critical */
   }
@@ -180,6 +193,9 @@ async function buildPlan(): Promise<{ plan: PlannedReminder[]; state: Saved } | 
 }
 
 async function doSync(): Promise<void> {
+  // Until the saved session is restored we can't tell "signed out" from "still loading":
+  // touching the schedule now would wipe a good chain. The auth change re-runs the sync.
+  if (!useAuthStore.getState().initialized) return;
   const N = await load();
   if (!N) return;
   let granted = false;
@@ -195,6 +211,8 @@ async function doSync(): Promise<void> {
   // Off in phone settings, or switched off in Profile: nothing scheduled.
   if (!granted || !useOnboardingStore.getState().remindersOn) {
     await writeState({ ...state, scheduled: [] });
+    // Tell the server too, so no win-back push arrives after they switched reminders off.
+    void registerPushToken(null);
     return;
   }
 
@@ -226,7 +244,8 @@ async function doSync(): Promise<void> {
 
   // Dev/production builds only: tell the server how far the phone has it covered, so the
   // send-reminders function only steps in after Kilo's goodbye. No-op in Expo Go.
-  const last = scheduled[scheduled.length - 1]?.at ?? null;
+  // Only claim coverage when every reminder made it, so the server can fill any gap.
+  const last = scheduled.length === plan.length ? (scheduled[scheduled.length - 1]?.at ?? null) : null;
   void registerPushToken(last);
 }
 

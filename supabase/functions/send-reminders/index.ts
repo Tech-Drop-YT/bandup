@@ -11,7 +11,7 @@
 // reminder time fell in the last 30 minutes, in their own time zone.
 //
 // POST (Authorization: Bearer <REMINDERS_CRON_TOKEN>)  body: { dryRun?: boolean, now?: ISO string }
-//   -> { checked, due, sent, removedTokens, preview: [{ user, title, body }] }
+//   -> { checked, due, sent, failed, removedTokens, preview: [{ user, title, body }] }
 // Deploy: npx supabase functions deploy send-reminders --no-verify-jwt
 
 import bank from "../_shared/reminderMessages.json" with { type: "json" };
@@ -108,25 +108,34 @@ serve(async (req) => {
   const now = body.now ? new Date(body.now) : new Date();
   const sb = adminClient();
 
-  const { data: tokens, error } = await sb
-    .from("push_tokens")
-    .select("token,user_id,timezone,reminder_hour,reminder_minute,local_until,last_sent_at,recent_message_ids,created_at")
-    .eq("enabled", true)
-    .limit(5000);
-  if (error) throw new HttpError(500, "db", error.message);
-  const rows = (tokens ?? []) as TokenRow[];
+  const rows: TokenRow[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await sb
+      .from("push_tokens")
+      .select("token,user_id,timezone,reminder_hour,reminder_minute,local_until,last_sent_at,recent_message_ids,created_at")
+      .eq("enabled", true)
+      .order("token")
+      .range(from, from + 999);
+    if (error) throw new HttpError(500, "db", error.message);
+    rows.push(...((data ?? []) as TokenRow[]));
+    if (!data || data.length < 1000) break;
+  }
 
   const userIds = [...new Set(rows.map((r) => r.user_id))];
   const users = new Map<string, UserRow>();
   for (let i = 0; i < userIds.length; i += 200) {
-    const { data } = await sb.from("users").select("id,full_name,streak_count,last_active_date,target_band,exam_date,timezone").in("id", userIds.slice(i, i + 200));
+    const { data, error } = await sb.from("users").select("id,full_name,streak_count,last_active_date,target_band,exam_date,timezone").in("id", userIds.slice(i, i + 200));
+    if (error) throw new HttpError(500, "db", error.message);
     for (const u of (data ?? []) as UserRow[]) users.set(u.id, u);
   }
 
   type Out = { row: TokenRow; messageId: string; title: string; body: string; url: string };
-  const outgoing: Out[] = [];
-  const decidedForUser = new Map<string, { messageId: string; title: string; body: string; url: string } | null>();
+  // Days away on which the phone's own chain speaks; the fallback uses the same rhythm.
+  const CHAIN_DAYS = new Set([1, 2, 3, 5, 7, 10, 14, 21]);
 
+  // 1) Which phones are due, and with which kind of message (decided per phone).
+  type Due = { row: TokenRow; user: UserRow; category: Category; away: number; day: string };
+  const due: Due[] = [];
   for (const row of rows) {
     const user = users.get(row.user_id);
     if (!user) continue;
@@ -137,55 +146,62 @@ serve(async (req) => {
     if (row.local_until && Date.parse(row.local_until) > now.getTime()) continue; // the phone has it covered
     if (user.last_active_date === clock.day) continue; // already studied today
 
-    if (!decidedForUser.has(row.user_id)) {
-      const lastSent = row.last_sent_at ? Date.parse(row.last_sent_at) : 0;
-      const sinceSent = now.getTime() - lastSent;
-      const anchor = user.last_active_date ?? localClock(new Date(row.created_at), tz).day;
-      const away = Math.max(1, daysBetween(anchor, clock.day));
-      let category: Category | null = null;
-      let url = "/home";
+    // The phone's goodbye counts as the last message, so the first win-back waits a week after it.
+    const lastSent = Math.max(row.last_sent_at ? Date.parse(row.last_sent_at) : 0, row.local_until ? Date.parse(row.local_until) : 0);
+    const sinceSent = now.getTime() - lastSent;
+    const anchor = user.last_active_date ?? localClock(new Date(row.created_at), tz).day;
+    const away = Math.max(1, daysBetween(anchor, clock.day));
 
-      if (row.local_until || away > 21) {
-        // After the phone's goodbye: a gentle win-back once a week, for up to 90 days.
-        if (away <= 90 && sinceSent >= 7 * DAY - 60 * 60_000) category = "comeback_last";
-      } else if (sinceSent >= 20 * 60 * 60_000) {
-        category = categoryForAway(away);
-        if (category === "comeback_last" && ![10, 14].includes(away)) category = null;
-      }
-
-      let decided: { messageId: string; title: string; body: string; url: string } | null = null;
-      if (category) {
-        let drills = 0;
-        if (category === "daily") {
-          const { count } = await sb.from("mistake_vault").select("id", { count: "exact", head: true }).eq("user_id", row.user_id).eq("is_archived", false);
-          drills = count ?? 0;
-          if (drills >= 1 && Math.random() < 0.4) {
-            category = "drills";
-            url = "/drill";
-          }
-        }
-        const examDays = user.exam_date ? daysBetween(clock.day, user.exam_date) : null;
-        if (category === "daily" && examDays != null && examDays >= 2 && examDays <= 21 && Math.random() < 0.5) category = "exam";
-        const m = pick(category, {
-          name: friendlyName(user.full_name),
-          band: user.target_band,
-          streak: 0,
-          drills,
-          away,
-          exam_days: examDays,
-        }, row.recent_message_ids ?? []);
-        if (m) decided = { messageId: m.id, title: m.title, body: m.body, url };
-      }
-      decidedForUser.set(row.user_id, decided);
+    let category: Category | null = null;
+    if (row.local_until || away > 21) {
+      // After the phone's goodbye: a gentle win-back once a week, for up to 90 days.
+      if (away <= 90 && sinceSent >= 7 * DAY - 60 * 60_000) category = "comeback_last";
+    } else if (sinceSent >= 20 * 60 * 60_000 && CHAIN_DAYS.has(away)) {
+      category = categoryForAway(away);
     }
-    const d = decidedForUser.get(row.user_id);
-    if (d) outgoing.push({ row, ...d });
+    if (category) due.push({ row, user, category, away, day: clock.day });
+  }
+
+  // 2) Mistake Vault counts for daily nudges, a few at a time.
+  const drillCounts = new Map<string, number>();
+  const needCounts = [...new Set(due.filter((d) => d.category === "daily").map((d) => d.row.user_id))];
+  for (let i = 0; i < needCounts.length; i += 20) {
+    await Promise.all(
+      needCounts.slice(i, i + 20).map(async (id) => {
+        const { count } = await sb.from("mistake_vault").select("id", { count: "exact", head: true }).eq("user_id", id).eq("is_archived", false);
+        drillCounts.set(id, count ?? 0);
+      }),
+    );
+  }
+
+  // 3) Pick the words.
+  const outgoing: Out[] = [];
+  for (const d of due) {
+    let category = d.category;
+    let url = "/home";
+    const drills = drillCounts.get(d.row.user_id) ?? 0;
+    if (category === "daily" && drills >= 1 && Math.random() < 0.4) {
+      category = "drills";
+      url = "/drill";
+    }
+    const examDays = d.user.exam_date ? daysBetween(d.day, d.user.exam_date) : null;
+    if (category === "daily" && examDays != null && examDays >= 2 && examDays <= 21 && Math.random() < 0.5) category = "exam";
+    const m = pick(category, {
+      name: friendlyName(d.user.full_name),
+      band: d.user.target_band,
+      streak: d.away <= 1 ? d.user.streak_count : 0,
+      drills,
+      away: d.away,
+      exam_days: examDays,
+    }, d.row.recent_message_ids ?? []);
+    if (m) outgoing.push({ row: d.row, messageId: m.id, title: m.title, body: m.body, url });
   }
 
   const preview = outgoing.map((o) => ({ user: o.row.user_id, title: o.title, body: o.body }));
   if (body.dryRun) return json({ checked: rows.length, due: outgoing.length, sent: 0, removedTokens: 0, preview });
 
   let sent = 0;
+  let failed = 0;
   const dead: string[] = [];
   const expoToken = Deno.env.get("EXPO_ACCESS_TOKEN");
   for (let i = 0; i < outgoing.length; i += 100) {
@@ -205,6 +221,11 @@ serve(async (req) => {
         })),
       ),
     });
+    if (!res.ok) {
+      failed += batch.length;
+      console.error("[send-reminders] Expo push API", res.status, await res.text().catch(() => ""));
+      continue;
+    }
     const tickets = ((await res.json().catch(() => ({}))) as { data?: { status: string; details?: { error?: string } }[] }).data ?? [];
     for (const [j, t] of tickets.entries()) {
       const o = batch[j];
@@ -216,11 +237,13 @@ serve(async (req) => {
       } else if (t.details?.error === "DeviceNotRegistered") {
         dead.push(o.row.token);
       } else {
+        failed++;
         console.warn("[send-reminders] push failed", t.details?.error ?? t.status);
       }
     }
   }
   if (dead.length) await sb.from("push_tokens").delete().in("token", dead);
 
-  return json({ checked: rows.length, due: outgoing.length, sent, removedTokens: dead.length, preview });
+  // A failed batch makes the run fail, so the cron history shows it.
+  return json({ checked: rows.length, due: outgoing.length, sent, failed, removedTokens: dead.length, preview }, failed ? 502 : 200);
 });

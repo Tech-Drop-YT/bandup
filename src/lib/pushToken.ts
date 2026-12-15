@@ -51,7 +51,7 @@ export async function registerPushToken(localUntil: string | null): Promise<void
       p_enabled: o.remindersOn,
       p_local_until: localUntil,
     };
-    const key = JSON.stringify(payload);
+    const key = JSON.stringify({ userId: useAuthStore.getState().user?.id ?? null, ...payload });
     if (key === lastSent) return;
     const { error } = await sb.rpc("register_push_token", payload);
     if (error) console.warn("[push] could not save token", error.message);

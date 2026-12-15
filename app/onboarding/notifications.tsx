@@ -24,16 +24,16 @@ export default function NotificationsStep() {
     setBusy(true);
     const granted = await requestReminderPermission();
     setNotificationsEnabled(granted);
-    if (granted) {
-      setRemindersOn(true);
-      syncReminders();
-    }
+    // Declined: stay off even if they allow notifications in phone settings later (Profile turns it back on).
+    setRemindersOn(granted);
+    if (granted) syncReminders();
     setBusy(false);
     void goAfterRemindersStep();
   };
 
   const skip = () => {
     setNotificationsEnabled(false);
+    setRemindersOn(false);
     void goAfterRemindersStep();
   };
 

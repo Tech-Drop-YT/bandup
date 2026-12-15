@@ -85,7 +85,8 @@ where email = 'you@example.com';
 
 **Nothing to run for Expo Go.** The phone schedules Kilo's reminders itself
 (`src/lib/reminders.ts`), so they arrive even when BandUp is closed: a daily nudge at the
-student's reminder time (Profile > Reminders, default 7:00 PM), a streak saver at 9:30 PM,
+student's reminder time (Profile > Reminders, default 7:00 PM), a 9:30 PM streak saver when
+that time is before 9 PM (later times already land close to it),
 then comeback messages on days 2, 3, 5, 7, 10 and 14 if they stay away, and a goodbye on
 day 21. Opening the app re-plans the whole chain. The copy is
 `functions/_shared/reminderMessages.json` (shared with the server); check it with

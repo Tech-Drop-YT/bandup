@@ -170,7 +170,7 @@ export default function ProfileTab() {
         <Text style={styles.section}>Reminders</Text>
         <Card padded={false}>
           <Row label="Kilo's study reminders" value={remindersOn ? "On" : "Off"} onPress={() => void toggleReminders()} />
-          <Row label="Reminder time" value={reminderTime} onPress={remindersOn ? pickReminderTime : undefined} last />
+          <Row label="Reminder time" value={reminderTime} onPress={remindersOn && Platform.OS === "android" ? pickReminderTime : undefined} last />
         </Card>
 
         {/* Account */}
