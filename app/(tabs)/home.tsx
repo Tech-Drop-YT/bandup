@@ -15,7 +15,7 @@ import { icon, type PathIcon } from "@/components/tabs/pathIcons";
 import { humanizeTag, latestBands, overallFrom, useDashboard, type Module, type RoadmapTask, type Weakness } from "@/lib/dashboard";
 import { useAuthStore } from "@/store/useAuthStore";
 import { dayKeyFor, useRoadmapStore } from "@/store/useRoadmapStore";
-import { useTodayRoadmap } from "@/lib/personalize";
+import { daysToExam, phaseLine, useTodayRoadmap } from "@/lib/personalize";
 import { openTest } from "@/components/test/TestRow";
 import { openDrill } from "@/components/drill/FixItCard";
 import { firstSample } from "@/content/practiceTests";
@@ -24,6 +24,8 @@ import { useOnboardingStore } from "@/store/useOnboardingStore";
 import { ExamCountdownCard } from "@/components/home/ExamCountdownCard";
 import { DoNowCard, type DoNow } from "@/components/home/DoNowCard";
 import { StreakToast } from "@/components/home/StreakToast";
+import { BadgeCelebration } from "@/components/badges/BadgeCelebration";
+import { useBadges } from "@/lib/useBadges";
 import { overallBand } from "@/lib/scoring";
 import { colors, fonts } from "@/theme/tokens";
 
@@ -72,7 +74,7 @@ export default function HomeTab() {
   const user = useAuthStore((s) => s.user);
   const local = useOnboardingStore();
   const localScores = useDiagnosticStore((s) => s.scores);
-  const { roadmap, roadmapDone, weaknesses, attempts, tests: bankTests, loading, reload } = useDashboard();
+  const { roadmap, roadmapDone, weaknesses, attempts, mocks, tests: bankTests, loading, reload } = useDashboard();
   const dayKey = dayKeyFor(user?.id);
   const doneToday = useRoadmapStore((s) => s.done[dayKey]);
   const scrollRef = useRef<ScrollViewInstance>(null);
@@ -92,7 +94,14 @@ export default function HomeTab() {
   // Done when it's saved on the account, taken on this phone, or the student already has any test attempts.
   const checkDoneEarly = localScores != null || profile?.diagnostic_completed_at != null || attempts.length > 0;
   // Today's personalised plan: saved in daily_roadmap (or on the phone), generated once per day.
-  const tasks = useTodayRoadmap(user?.id ?? null, roadmap, checkDoneEarly && !loading, { attempts, weaknesses, tests: bankTests, diagnostic }, DEFAULT_TASKS).slice(0, 3);
+  // The plan follows the countdown: full mocks in the last two weeks, light review the day before.
+  const daysLeft = daysToExam(examDate);
+  const dailyMinutes = profile?.daily_minutes != null ? Number(profile.daily_minutes) : local.dailyMinutes;
+  const inputs = { attempts, weaknesses, tests: bankTests, diagnostic, daysLeft, dailyMinutes, targetBand: target };
+  const tasks = useTodayRoadmap(user?.id ?? null, roadmap, checkDoneEarly && !loading, inputs, DEFAULT_TASKS).slice(0, 3);
+  const phaseNote = checkDoneEarly ? phaseLine(daysLeft) : null;
+  // Milestone badges: recorded (and celebrated once) after the account's numbers load.
+  const badges = useBadges(user?.id ?? null, { attempts, mocks, streak, diagnosticDone: checkDoneEarly, target }, !loading && profile != null);
   // Saved on the account (survives logout/login), or just taken on this phone.
   const checkDone = checkDoneEarly;
   /** Still reading the account from Supabase: don't flash the Quick Band Check as unfinished. */
@@ -190,6 +199,7 @@ export default function HomeTab() {
       </View>
 
       {!hydrating && user ? <StreakToast streak={streak} top={insets.top + 6} userId={user.id} /> : null}
+      {badges.fresh.length ? <BadgeCelebration badges={badges.fresh} onClose={badges.acknowledge} /> : null}
       <ScrollView
         ref={scrollRef}
         contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE }}
@@ -199,6 +209,12 @@ export default function HomeTab() {
       >
         <ExamCountdownCard examDate={examDate} target={target} startBand={startBand} nowBand={nowBand} />
         {doNow ? <DoNowCard item={doNow} /> : null}
+        {phaseNote ? (
+          <View style={styles.phase}>
+            <View style={styles.phaseDot} />
+            <Text style={styles.phaseText}>{phaseNote}</Text>
+          </View>
+        ) : null}
 
         {/* Winding path (a spinner while the account's progress loads, so it never flashes as reset) */}
         {hydrating ? (
@@ -250,7 +266,7 @@ export default function HomeTab() {
             }
             const leftSide = i % 2 === 1;
             const title = node.kind === "task" ? node.task.title : "Your band report";
-            const sub = node.kind === "task" ? `${node.task.kind === "drill" ? "Fix-it" : MODULE_LABEL[node.task.module]} · ${node.task.minutes} min` : "Unlocks after stage 1";
+            const sub = node.kind === "task" ? node.task.kind === "mock" ? "All 4 skills · ~3 hrs" : `${node.task.kind === "drill" ? "Fix-it" : node.task.kind === "review" ? "Review" : MODULE_LABEL[node.task.module]} · ${node.task.minutes} min` : "Unlocks after stage 1";
             return (
               <View key={i}>
                 <Tap
@@ -379,6 +395,14 @@ function RunningKilo({ from, to, glide, hop }: { from: Pt; to: Pt; glide: { valu
   );
 }
 
+/** Opens a path task: a Fix-it lesson, the full mock, the Mistake Vault or the task's test. */
+function openTask(task: RoadmapTask, index: number) {
+  if (task.kind === "drill") openDrill({ source: "path", tag: task.skillTag, module: task.module, roadmap: index });
+  else if (task.kind === "mock") router.push({ pathname: "/mock-exam/session", params: { roadmap: String(index) } });
+  else if (task.kind === "review") router.push({ pathname: "/practice/vault", params: { roadmap: String(index) } });
+  else openTest(task.module, task.testId ?? firstSample(task.module).id, index);
+}
+
 function greeting(now = new Date()): string {
   const h = now.getHours();
   return h < 5 ? "Up late" : h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
@@ -408,7 +432,7 @@ function buildDoNow(nodes: PathNode[], weaknesses: Weakness[], streak: number, s
     const weak = task.skillTag ? weaknesses.find((w) => w.skill_tag === task.skillTag) : undefined;
     return {
       state: "next",
-      kicker: `DO THIS NOW · ${task.minutes} MIN`,
+      kicker: task.kind === "mock" ? "DO THIS TODAY · ABOUT 3 HOURS" : `DO THIS NOW · ${task.minutes} MIN`,
       title: task.goal ?? task.title,
       reason: weak
         ? `${humanizeTag(weak.skill_tag)} is at ${Math.round(weak.accuracy_percent)}% for you. ${task.focusReason ?? ""}`.trim()
@@ -416,10 +440,7 @@ function buildDoNow(nodes: PathNode[], weaknesses: Weakness[], streak: number, s
       iconName: MODULE_ICON[task.module],
       tint: MODULE_TINT[task.module],
       cta: "Start",
-      onPress: () =>
-        task.kind === "drill"
-          ? openDrill({ source: "path", tag: task.skillTag, module: task.module, roadmap: i - 1 })
-          : openTest(task.module, task.testId ?? firstSample(task.module).id, i - 1),
+      onPress: () => openTask(task, i - 1),
       secondary: { label: "Today's plan", onPress: showPath },
     };
   }
@@ -522,12 +543,16 @@ function Popover({ node, taskIndex, x, top, width, onClose }: { node: PathNode; 
     // Inside the popover: the goal and why it matters for this student, not the short path label.
     title = task.goal ?? task.title;
     reason = task.focusReason ?? `${MODULE_LABEL[task.module]} practice picked for today`;
-    sub = task.kind === "drill" ? `${task.taskCount ?? 8} bite-size exercises · ${task.minutes} min` : `${task.taskCount ?? 1} ${(task.taskCount ?? 1) === 1 ? "task" : "tasks"} · ${task.minutes} min`;
-    // Opens the task's own test or Fix-it lesson; finishing it marks this node done on the path.
-    go = () =>
+    sub =
       task.kind === "drill"
-        ? openDrill({ source: "path", tag: task.skillTag, module: task.module, roadmap: taskIndex })
-        : openTest(task.module, task.testId ?? firstSample(task.module).id, taskIndex);
+        ? `${task.taskCount ?? 8} bite-size exercises · ${task.minutes} min`
+        : task.kind === "mock"
+          ? `All 4 skills, timed · about ${Math.round(task.minutes / 60)} hours`
+          : task.kind === "review"
+            ? `Saved mistakes · ${task.minutes} min`
+            : `${task.taskCount ?? 1} ${(task.taskCount ?? 1) === 1 ? "task" : "tasks"} · ${task.minutes} min`;
+    // Opens the task's own test or Fix-it lesson; finishing it marks this node done on the path.
+    go = () => openTask(task, taskIndex);
   } else {
     title = "Your band report";
     sub = locked ? "Unlocks after stage 1" : "See how far you've come";
@@ -583,6 +608,9 @@ const styles = StyleSheet.create({
   avatarInitial: { fontFamily: fonts.heading, color: colors.primary },
 
 
+  phase: { flexDirection: "row", alignItems: "center", gap: 8, marginHorizontal: 24, marginTop: 4, marginBottom: 4 },
+  phaseDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.accentYellow },
+  phaseText: { flex: 1, fontFamily: fonts.bodyMedium, fontSize: 13, lineHeight: 18, color: colors.textSecondary },
   divider: { position: "absolute", left: 20, right: 20, flexDirection: "row", alignItems: "center", height: 20 },
   rule: { flex: 1, height: 1, backgroundColor: colors.track },
   dividerText: {

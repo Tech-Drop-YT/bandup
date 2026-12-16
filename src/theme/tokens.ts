@@ -78,3 +78,13 @@ export const shadows = {
 
 export const theme = { colors, radius, spacing, borders, fonts, typography, shadows } as const;
 export type Theme = typeof theme;
+
+/** Medal colours for milestone badges: [face, rim/shadow, ribbon]. */
+export const badgeTones = {
+  blue: [raw.colors.primary, raw.colors.primaryShadow, raw.colors.primaryTint],
+  violet: ["#7C5CFF", "#5B3FD6", "#EDE8FF"],
+  orange: ["#FF8A1F", "#D96A00", "#FFEBD6"],
+  red: ["#F04438", "#B42318", "#FDECEC"],
+  green: [raw.colors.success, raw.colors.successDeep, raw.colors.successTint],
+  gold: [raw.colors.xpGold, raw.colors.xpGoldLip, raw.colors.warnTint],
+} as const;

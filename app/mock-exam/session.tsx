@@ -1,12 +1,13 @@
 import { useCallback, useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { Button } from "@/components/Button";
 import { Critter } from "@/components/cast/Critter";
 import { ListeningRunner } from "@/components/test/ListeningRunner";
 import { ReadingRunner } from "@/components/test/ReadingRunner";
 import { SpeakingRunner } from "@/components/test/SpeakingRunner";
 import { ProgressCard } from "@/components/test/ProgressCard";
+import { finishRoadmap } from "@/components/test/screenBits";
 import { TestShell, fmtClock } from "@/components/test/TestShell";
 import { WritingRunner } from "@/components/test/WritingRunner";
 import { withSamples } from "@/components/test/TestRow";
@@ -40,6 +41,9 @@ export default function MockExamSession() {
   const sections = useRef<Partial<Record<Module, MockSection>>>({});
   const writingJob = useRef<Promise<MockSection> | null>(null);
   const startedAt = useRef(0);
+  // Opened from the Home path in the final two weeks: finishing the mock ticks that node.
+  const { roadmap } = useLocalSearchParams<{ roadmap?: string }>();
+  const roadmapRef = useRef(roadmap);
 
   const start = async () => {
     setStage("loading");
@@ -110,6 +114,7 @@ export default function MockExamSession() {
     setError(null);
     try {
       const reportId = await withTimeout(saveMockExam(all, (Date.now() - startedAt.current) / 1000), 20_000, "Saving your report");
+      finishRoadmap(roadmapRef.current);
       router.replace({ pathname: "/test/report/[attemptId]", params: { attemptId: reportId } });
     } catch (e) {
       console.warn("[mock] saving the report failed", e instanceof Error ? e.message : e);

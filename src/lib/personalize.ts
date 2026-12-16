@@ -64,10 +64,126 @@ type Inputs = {
   tests: PracticeTest[];
   /** Quick Band Check scores, used until attempts exist. */
   diagnostic?: Partial<Record<Module, number>> | null;
+  /** Days until the exam (null = no date or the date has passed). Shapes the plan's phase. */
+  daysLeft?: number | null;
+  /** The student's daily goal in minutes: short goals get a two-task plan. */
+  dailyMinutes?: number;
+  targetBand?: number;
 };
 
+/**
+ * Where the student is in the run-up to the exam.
+ * normal: no date or far off. final: the last 14 days, with full timed mocks on set days.
+ * eve: the day before, light review only. exam: exam day, a short calm warm-up.
+ */
+export type ExamPhase = "normal" | "final" | "eve" | "exam";
+
+/** Days before the exam that get a full timed mock in the final two weeks. */
+export const MOCK_DAYS = [14, 10, 7, 4];
+
+/** Signed whole days from today to the exam date (negative once it has passed), or null. */
+export function daysToExam(iso: string | null | undefined): number | null {
+  if (!iso) return null;
+  const [y, m, d] = iso.slice(0, 10).split("-").map(Number);
+  if (!y || !m || !d) return null;
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((new Date(y, m - 1, d).getTime() - today.getTime()) / 86_400_000);
+}
+
+export function examPhase(daysLeft: number | null | undefined): ExamPhase {
+  if (daysLeft == null || daysLeft < 0) return "normal";
+  if (daysLeft === 0) return "exam";
+  if (daysLeft === 1) return "eve";
+  if (daysLeft <= 14) return "final";
+  return "normal";
+}
+
+/** One line under "Do this now" on Home explaining why the plan looks the way it does. */
+export function phaseLine(daysLeft: number | null | undefined): string | null {
+  const phase = examPhase(daysLeft);
+  if (phase === "exam") return "Exam day: one calm warm-up, nothing new.";
+  if (phase === "eve") return "Exam tomorrow: light review only, then rest.";
+  if (phase === "final" && daysLeft != null) {
+    const next = MOCK_DAYS.find((d) => d <= daysLeft);
+    if (next === daysLeft) return `${daysLeft} days to go: today's plan includes a full timed mock.`;
+    if (next == null) return `Final ${daysLeft} days: exam-style practice on your weak spots.`;
+    const gap = daysLeft - next;
+    return `Final ${daysLeft} days: exam-style practice. Next full mock in ${gap} ${gap === 1 ? "day" : "days"}.`;
+  }
+  return null;
+}
+
 /** Builds today's three tasks aimed at the student's lowest skills and weakest skill tags. */
-export function buildPersonalizedTasks({ attempts, weaknesses, tests, diagnostic }: Inputs): RoadmapTask[] {
+export function buildPersonalizedTasks(inputs: Inputs): RoadmapTask[] {
+  const { weaknesses, daysLeft, dailyMinutes } = inputs;
+  const phase = examPhase(daysLeft);
+  const weakest = [...weaknesses].sort((a, b) => a.accuracy_percent - b.accuracy_percent).find((w) => w.accuracy_percent < 90);
+  const drill = weakest ? drillTask(weakest) : null;
+
+  if (phase === "exam") {
+    return [
+      {
+        title: "Warm-up",
+        module: "speaking",
+        minutes: 5,
+        goal: "Warm Up Your English",
+        focusReason: "Exam day. Flip through a few saved mistakes to get your English going, then go and do your best. No new practice today.",
+        taskCount: 1,
+        kind: "review",
+      },
+    ];
+  }
+  if (phase === "eve") {
+    const review: RoadmapTask = {
+      title: "Light Review",
+      module: weakest?.module ?? "reading",
+      minutes: 10,
+      goal: "Review Your Saved Mistakes",
+      focusReason: "Your exam is tomorrow. A quick look at the mistakes you've already fixed, nothing new and nothing timed. Then rest.",
+      taskCount: 1,
+      kind: "review",
+    };
+    return drill && weakest ? [{ ...drill, focusReason: `One last look at ${tagInfo(weakest.skill_tag).name} before tomorrow. Keep it light.` }, review] : [review];
+  }
+
+  const base = buildBaseTasks(inputs);
+  const short = (dailyMinutes ?? 45) <= 20;
+  if (phase === "final" && daysLeft != null && MOCK_DAYS.includes(daysLeft)) {
+    const mock: RoadmapTask = {
+      title: "Full Mock",
+      module: "listening",
+      minutes: 165,
+      goal: "Sit a Full Timed Mock Exam",
+      focusReason: `${daysLeft} days to go. All four skills under real exam timing, so test day feels familiar. Take it when you have about 3 hours.`,
+      taskCount: 4,
+      kind: "mock",
+    };
+    return drill ? [drill, mock] : [mock];
+  }
+  let tasks = drill ? [drill, ...base.slice(0, 2)] : base;
+  if (phase === "final" && daysLeft != null) {
+    tasks = tasks.map((t) => (t.kind === "drill" ? t : { ...t, focusReason: `${t.focusReason ?? ""}. With ${daysLeft} days left, do it in one go without pausing, like the real test.`.trim() }));
+  }
+  return short ? tasks.slice(0, 2) : tasks;
+}
+
+function drillTask(weakest: Weakness): RoadmapTask {
+  const info = tagInfo(weakest.skill_tag);
+  return {
+    title: info.short,
+    module: weakest.module,
+    minutes: 5,
+    goal: `Fix Your ${info.name} Mistakes`,
+    focusReason: `A 5-minute Fix-it lesson on the ${info.name} mistakes from your ${LABEL[weakest.module]} practice (${Math.round(weakest.accuracy_percent)}% right so far)`,
+    taskCount: 8,
+    skillTag: weakest.skill_tag,
+    kind: "drill",
+  };
+}
+
+/** Today's test tasks aimed at the student's lowest skills and weakest skill tags. */
+function buildBaseTasks({ attempts, weaknesses, tests, diagnostic, targetBand }: Inputs): RoadmapTask[] {
   const bands = latestBands(attempts);
   for (const m of MODULES) if (bands[m] == null && diagnostic?.[m] != null) bands[m] = Number(diagnostic[m]);
   const pool = MODULES.flatMap((m) => {
@@ -105,7 +221,10 @@ export function buildPersonalizedTasks({ attempts, weaknesses, tests, diagnostic
     } else if (band != null) {
       short = shortFromTest(module, test);
       goal = `Lift Your ${LABEL[module]} Band`;
-      reason = `${LABEL[module]} is one of your lowest skills at Band ${band.toFixed(1)}`;
+      reason =
+        targetBand != null && band < targetBand
+          ? `${LABEL[module]} is one of your lowest skills at Band ${band.toFixed(1)}, ${(targetBand - band).toFixed(1)} below your Band ${targetBand.toFixed(1)} target`
+          : `${LABEL[module]} is one of your lowest skills at Band ${band.toFixed(1)}`;
     } else {
       short = shortFromTest(module, test);
       goal = `Set Your ${LABEL[module]} Baseline`;
@@ -124,21 +243,7 @@ export function buildPersonalizedTasks({ attempts, weaknesses, tests, diagnostic
     };
   });
 
-  // PRD Task 1, the micro-skill fix: a 5-minute Fix-it lesson on the weakest skill tag comes first.
-  const weakest = [...weaknesses].sort((a, b) => a.accuracy_percent - b.accuracy_percent).find((w) => w.accuracy_percent < 90);
-  if (!weakest) return testTasks;
-  const info = tagInfo(weakest.skill_tag);
-  const drill: RoadmapTask = {
-    title: info.short,
-    module: weakest.module,
-    minutes: 5,
-    goal: `Fix Your ${info.name} Mistakes`,
-    focusReason: `A 5-minute Fix-it lesson on the ${info.name} mistakes from your ${LABEL[weakest.module]} practice (${Math.round(weakest.accuracy_percent)}% right so far)`,
-    taskCount: 8,
-    skillTag: weakest.skill_tag,
-    kind: "drill",
-  };
-  return [drill, ...testTasks.slice(0, 2)];
+  return testTasks;
 }
 
 function toJson(t: RoadmapTask) {
@@ -161,11 +266,11 @@ function toJson(t: RoadmapTask) {
  * Generates today's personalised tasks and saves them to daily_roadmap (once per day).
  * Returns the saved plan, the plan already saved today, or the phone-only copy.
  */
-export async function generatePersonalizedRoadmap(userId: string, inputs: Inputs): Promise<RoadmapTask[]> {
+export async function generatePersonalizedRoadmap(userId: string, inputs: Inputs, opts: { replace?: boolean } = {}): Promise<RoadmapTask[]> {
   const day = todayKey();
   const store = useRoadmapStore.getState();
   const cached = store.plans[`${userId}:${day}`];
-  if (cached?.length) return cached;
+  if (cached?.length && !opts.replace) return cached;
   const tasks = buildPersonalizedTasks(inputs);
   store.savePlan(userId, day, tasks);
   const sb = getSupabase();
@@ -173,7 +278,7 @@ export async function generatePersonalizedRoadmap(userId: string, inputs: Inputs
     const [t1, t2, t3] = tasks.map(toJson);
     const { error } = await sb
       .from("daily_roadmap")
-      .upsert({ user_id: userId, roadmap_date: day, task_1_json: t1 ?? {}, task_2_json: t2 ?? {}, task_3_json: t3 ?? {} }, { onConflict: "user_id,roadmap_date", ignoreDuplicates: true });
+      .upsert({ user_id: userId, roadmap_date: day, task_1_json: t1 ?? {}, task_2_json: t2 ?? {}, task_3_json: t3 ?? {} }, { onConflict: "user_id,roadmap_date", ignoreDuplicates: !opts.replace });
     if (error) console.warn("[roadmap] saved on this phone only:", error.message);
     else console.log("[roadmap] saved today's personalised plan");
   }
@@ -186,25 +291,32 @@ export async function generatePersonalizedRoadmap(userId: string, inputs: Inputs
  */
 export function useTodayRoadmap(userId: string | null, saved: RoadmapTask[], ready: boolean, inputs: Inputs, fallback: RoadmapTask[]): RoadmapTask[] {
   const day = todayKey();
-  const local = useRoadmapStore((s) => (userId ? s.plans[`${userId}:${day}`] : undefined));
+  const key = `${userId}:${day}`;
+  const local = useRoadmapStore((s) => (userId ? s.plans[key] : undefined));
+  const stale = useRoadmapStore((s) => (userId ? Boolean(s.stale[key]) : false));
   const [generated, setGenerated] = useState<RoadmapTask[] | null>(null);
-  const needs = Boolean(userId && ready && saved.length === 0 && !local?.length);
+  const needs = Boolean(userId && ready && (stale || (saved.length === 0 && !local?.length)));
 
   useEffect(() => {
     if (!needs || !userId) return;
     let live = true;
-    generatePersonalizedRoadmap(userId, inputs)
-      .then((t) => live && setGenerated(t))
+    generatePersonalizedRoadmap(userId, inputs, { replace: stale })
+      .then((t) => {
+        if (stale) useRoadmapStore.getState().clearStale(key);
+        if (live) setGenerated(t);
+      })
       .catch((e) => console.warn("[roadmap] generate failed", e));
     return () => {
       live = false;
     };
-    // inputs are read once when the plan is generated; the plan then stays fixed for the day.
+    // inputs are read once when the plan is generated; the plan then stays fixed for the day
+    // unless the student changes their target, daily goal or exam date (stale).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [needs, userId, day]);
+  }, [needs, userId, day, stale]);
 
-  if (saved.length) return saved;
+  // The phone's copy wins over the fetched row: it is the same plan, or a newer re-plan.
   if (local?.length) return local;
+  if (saved.length) return saved;
   if (generated?.length) return generated;
   return fallback;
 }

@@ -2,6 +2,7 @@ import { Alert, Platform } from "react-native";
 import { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { getSupabase } from "@/lib/supabase";
 import { useAuthStore } from "@/store/useAuthStore";
+import { replanAfterChange } from "@/lib/studyPlan";
 import { fromIsoDate, isoDaysFromToday, toIsoDate, useOnboardingStore } from "@/store/useOnboardingStore";
 
 /** Saves the exam date on the phone and on the account (public.users.exam_date). */
@@ -13,9 +14,16 @@ export async function saveExamDate(iso: string | null): Promise<void> {
   const previous = profile?.exam_date ?? null;
   if (profile) useAuthStore.setState({ profile: { ...profile, exam_date: iso } });
   const sb = getSupabase();
-  if (!sb || !user) return;
+  if (!sb || !user) {
+    replanAfterChange();
+    return;
+  }
   const { error } = await sb.from("users").update({ exam_date: iso }).eq("id", user.id);
-  if (!error) return;
+  if (!error) {
+    // The plan follows the countdown, so a new date rebuilds today's plan (if nothing is done yet).
+    replanAfterChange();
+    return;
+  }
   // Put the old date back so the phone never shows a date the account doesn't have.
   console.warn("[exam-date] save failed", error.message);
   useOnboardingStore.setState(before);

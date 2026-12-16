@@ -34,8 +34,11 @@ export type RoadmapTask = {
   focusReason?: string;
   taskCount?: number;
   skillTag?: string;
-  /** "drill" = a Fix-it lesson on skillTag (no test); default "test". */
-  kind?: "test" | "drill";
+  /**
+   * "drill" = a Fix-it lesson on skillTag (no test); "mock" = the full timed mock exam;
+   * "review" = the Mistake Vault (light review near the exam); default "test".
+   */
+  kind?: "test" | "drill" | "mock" | "review";
 };
 
 type DashboardData = {
@@ -46,9 +49,11 @@ type DashboardData = {
   /** How many of today's roadmap tasks are done (daily_roadmap.completed_count). */
   roadmapDone: number;
   vaultCount: number;
+  /** Full mock exams (user_attempts module 'mock'), oldest first. */
+  mocks: { overall_band: number; created_at: string }[];
 };
 
-const EMPTY: DashboardData = { attempts: [], weaknesses: [], tests: [], roadmap: [], roadmapDone: 0, vaultCount: 0 };
+const EMPTY: DashboardData = { attempts: [], weaknesses: [], tests: [], roadmap: [], roadmapDone: 0, vaultCount: 0, mocks: [] };
 
 function localDate(d = new Date()): string {
   const m = `${d.getMonth() + 1}`.padStart(2, "0");
@@ -77,14 +82,14 @@ function toTask(raw: unknown): RoadmapTask | null {
     focusReason: (r.focus_reason as string) || undefined,
     taskCount: Number.isFinite(count) && count > 0 ? count : undefined,
     skillTag: (r.skill_tag as string) || undefined,
-    kind: r.kind === "drill" ? "drill" : "test",
+    kind: r.kind === "drill" || r.kind === "mock" || r.kind === "review" ? r.kind : "test",
   };
 }
 
 async function loadDashboard(userId: string): Promise<DashboardData> {
   const sb = getSupabase();
   if (!sb) return EMPTY;
-  const [attempts, weaknesses, tests, roadmap, vault] = await Promise.all([
+  const [attempts, weaknesses, tests, roadmap, vault, mocks] = await Promise.all([
     sb
       .from("user_attempts")
       .select("module, overall_band, created_at, mode")
@@ -109,8 +114,9 @@ async function loadDashboard(userId: string): Promise<DashboardData> {
       .limit(200),
     sb.from("daily_roadmap").select("task_1_json, task_2_json, task_3_json, completed_count").eq("user_id", userId).eq("roadmap_date", localDate()).maybeSingle(),
     sb.from("mistake_vault").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("is_archived", false),
+    sb.from("user_attempts").select("overall_band, created_at").eq("user_id", userId).eq("module", "mock").order("created_at", { ascending: true }).limit(100),
   ]);
-  for (const r of [attempts, weaknesses, tests, roadmap, vault]) if (r.error) console.warn("[dashboard]", r.error.message);
+  for (const r of [attempts, weaknesses, tests, roadmap, vault, mocks]) if (r.error) console.warn("[dashboard]", r.error.message);
 
   return {
     attempts: (attempts.data ?? []).map((a) => ({ ...a, module: asModule(a.module), overall_band: Number(a.overall_band) })),
@@ -129,6 +135,7 @@ async function loadDashboard(userId: string): Promise<DashboardData> {
       : [],
     roadmapDone: Number(roadmap.data?.completed_count ?? 0),
     vaultCount: vault.count ?? 0,
+    mocks: (mocks.data ?? []).map((m) => ({ overall_band: Number(m.overall_band), created_at: m.created_at })),
   };
 }
 

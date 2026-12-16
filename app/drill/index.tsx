@@ -8,6 +8,7 @@ import { Button } from "@/components/Button";
 import { CheckIcon, CloseIcon, StarsIcon } from "@/components/icons";
 import { Critter } from "@/components/cast/Critter";
 import { finishRoadmap } from "@/components/test/screenBits";
+import { useBadgeStore } from "@/store/useBadgeStore";
 import {
   BuildView,
   ChooseView,
@@ -234,6 +235,7 @@ export default function DrillScreen() {
     setPhase("done");
     // The plan's drill step counts as done once the rule is mastered or every round was tried.
     if (mastered || rounds >= MAX_ROUNDS) finishRoadmap(params.roadmap);
+    if (mastered) useBadgeStore.getState().addRuleMastered(userId);
     useCoachStore.getState().markSeen(userId, [...shown.current]);
     const saved = await finishLesson({
       module: lesson.module,

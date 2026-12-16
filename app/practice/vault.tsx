@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, { interpolate, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
@@ -10,6 +10,7 @@ import { ChevronLeft } from "@/components/icons";
 import { KiloHead } from "@/components/mascot/KiloHead";
 import { Critter } from "@/components/cast/Critter";
 import { ProGate } from "@/components/ProGate";
+import { finishRoadmap } from "@/components/test/screenBits";
 import { Tap } from "@/components/Tap";
 import { humanizeTag } from "@/lib/dashboard";
 import { getSupabase } from "@/lib/supabase";
@@ -106,6 +107,14 @@ function Vault() {
   const back = useAnimatedStyle(() => ({ transform: [{ perspective: 1000 }, { rotateY: `${interpolate(flip.value, [0, 1], [180, 360])}deg` }] }));
 
   const sampleMode = queue != null && totalSaved === 0;
+
+  // Opened from the Home path (light review near the exam): a finished session ticks that node.
+  const { roadmap } = useLocalSearchParams<{ roadmap?: string }>();
+  const reviewed = stats.gotIt + stats.again;
+  const sessionDone = queue != null && !card && reviewed > 0;
+  useEffect(() => {
+    if (sessionDone) finishRoadmap(roadmap);
+  }, [sessionDone, roadmap]);
 
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>

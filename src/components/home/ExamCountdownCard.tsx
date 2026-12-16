@@ -33,8 +33,8 @@ function daysLeftSigned(iso: string): number {
 function urgency(days: number): { line: string; mood: Mood; tone: string } {
   if (days <= 0) return { line: "Exam day. Breathe, read every question twice. You've got this.", mood: "cheer", tone: "#FACC15" };
   if (days === 1) return { line: "Tomorrow! Light review only, then an early night.", mood: "wow", tone: "#FACC15" };
-  if (days <= 7) return { line: "Exam week. A timed section every day from now.", mood: "wow", tone: "#FDBA74" };
-  if (days <= 14) return { line: "Two weeks out. Fix your weakest skill first.", mood: "think", tone: "#FDBA74" };
+  if (days <= 7) return { line: "Exam week. Full mocks and exam-style practice, then rest.", mood: "wow", tone: "#FDBA74" };
+  if (days <= 14) return { line: "Final two weeks. Your plan now adds full timed mocks.", mood: "think", tone: "#FDBA74" };
   if (days <= 30) return { line: "Final month. Every session moves your band now.", mood: "happy", tone: "#BFDBFE" };
   if (days <= 60) return { line: "The clock is running. Make it a daily habit.", mood: "happy", tone: "#BFDBFE" };
   return { line: "Plenty of runway. Small steps every day win this.", mood: "calm", tone: "#BFDBFE" };
