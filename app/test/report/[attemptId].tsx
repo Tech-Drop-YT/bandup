@@ -4,7 +4,8 @@ import { Button } from "@/components/Button";
 import { MockReportView, ObjectiveReportView, SpeakingReportView, WritingReportView } from "@/components/test/ReportViews";
 import { LoadingScreen, TestShell } from "@/components/test/TestShell";
 import { MissingTest } from "@/components/test/screenBits";
-import { FixItCard } from "@/components/drill/FixItCard";
+import { drillForReport, fixItLabel, openDrill } from "@/components/drill/FixItCard";
+import { PracticeAgainLink } from "@/components/drill/PracticeAgainLink";
 import { loadReport } from "@/lib/attempts";
 import { useReportStore, type Report } from "@/store/useReportStore";
 
@@ -43,6 +44,8 @@ export default function ReportScreen() {
     else router.replace("/practice/all-tests");
   };
 
+  const fix = attemptId ? drillForReport(report) : null;
+
   return (
     <TestShell
       title={TITLE[report.kind]}
@@ -50,17 +53,25 @@ export default function ReportScreen() {
       close
       footerSpace={190}
       footer={
-        <>
-          <Button label="Done" onPress={done} />
-          <Button label={report.kind === "mock" ? "Take another mock" : "Practice again"} variant="secondary" onPress={again} />
-        </>
+        fix ? (
+          // Two primary pills: fix the mistakes now, or carry on.
+          <>
+            <Button label={fixItLabel(fix.count)} onPress={() => openDrill({ source: "report", module: fix.module, tag: fix.tag, attempt: report.saved && attemptId && !attemptId.startsWith("local-") ? attemptId : null })} />
+            <Button label="Done" onPress={done} />
+          </>
+        ) : (
+          <>
+            <Button label="Done" onPress={done} />
+            <Button label={report.kind === "mock" ? "Take another mock" : "Practice again"} variant="secondary" onPress={again} />
+          </>
+        )
       }
     >
       {report.kind === "objective" ? <ObjectiveReportView report={report} /> : null}
       {report.kind === "writing" ? <WritingReportView report={report} /> : null}
       {report.kind === "speaking" ? <SpeakingReportView report={report} /> : null}
       {report.kind === "mock" ? <MockReportView report={report} /> : null}
-      {attemptId ? <FixItCard report={report} attemptId={attemptId} /> : null}
+      {fix ? <PracticeAgainLink label={report.kind === "mock" ? "Take another mock" : "Practice this test again"} onPress={again} /> : null}
     </TestShell>
   );
 }

@@ -40,6 +40,11 @@ export function drillForReport(report: Report): { module: Module; tag: string | 
   return null;
 }
 
+/** Label of the report's Fix-it button. */
+export function fixItLabel(count: number): string {
+  return count === 1 ? "Fix this mistake with a drill" : `Fix my ${count} mistakes with a drill`;
+}
+
 /** "Fix these mistakes" call to action at the end of a report. */
 export function FixItCard({ report, attemptId }: { report: Report; attemptId: string }) {
   const plan = drillForReport(report);
