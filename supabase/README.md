@@ -81,6 +81,44 @@ update public.users set plan_status = 'pro', plan_expires_at = now() + interval 
 where email = 'you@example.com';
 ```
 
+### Kilo's study reminders (phone notifications)
+
+**Nothing to run for Expo Go.** The phone schedules Kilo's reminders itself
+(`src/lib/reminders.ts`), so they arrive even when BandUp is closed: a daily nudge at the
+student's reminder time (Profile > Reminders, default 7:00 PM), a 9:30 PM streak saver when
+that time is before 9 PM (later times already land close to it),
+then comeback messages on days 2, 3, 5, 7, 10 and 14 if they stay away, and a goodbye on
+day 21. Opening the app re-plans the whole chain. The copy is
+`functions/_shared/reminderMessages.json` (shared with the server); check it with
+`npx tsx scripts/reminders/preview.ts`.
+
+**Server push (only in a development or Play Store build).** Expo Go on Android can't receive
+remote push. In a real build the app also saves its Expo push token, and `send-reminders`
+sends a weekly win-back after the phone's goodbye (up to 90 days), or the daily chain if the
+phone never managed to schedule. To turn it on:
+
+1. `npx eas init` once (adds `extra.eas.projectId` to app.json), and add your Firebase
+   `google-services.json` + FCM key in EAS (https://docs.expo.dev/push-notifications/fcm-credentials/).
+2. Run `migrations/20261215000100_push_reminders.sql` in the SQL Editor.
+3. `npx supabase secrets set REMINDERS_CRON_TOKEN=<any long password you make up>`
+   (optional `EXPO_ACCESS_TOKEN` if you turn on push security in Expo).
+4. `npx supabase functions deploy send-reminders --no-verify-jwt`
+5. Try it without sending anything:
+   ```bash
+   curl -X POST https://<ref>.supabase.co/functions/v1/send-reminders \
+     -H "Authorization: Bearer <REMINDERS_CRON_TOKEN>" -H "Content-Type: application/json" -d '{"dryRun":true}'
+   ```
+6. Run it every 30 minutes (SQL Editor; Database > Extensions: enable `pg_cron` and `pg_net` first):
+   ```sql
+   select cron.schedule('send-reminders', '*/30 * * * *', $$
+     select net.http_post(
+       url := 'https://<ref>.supabase.co/functions/v1/send-reminders',
+       headers := jsonb_build_object('Authorization', 'Bearer <REMINDERS_CRON_TOKEN>', 'Content-Type', 'application/json'),
+       body := '{}'::jsonb
+     );
+   $$);
+   ```
+
 ## 2. Edge Function secrets
 
 Dashboard -> Edge Functions -> Secrets (or `npx supabase secrets set NAME=value`):
@@ -93,6 +131,8 @@ Dashboard -> Edge Functions -> Secrets (or `npx supabase secrets set NAME=value`
 | `REVENUECAT_SECRET_API_KEY` | revenuecat-webhook, entitlement checks, delete-account | RevenueCat -> API keys -> Secret key (`sk_...`) |
 | `REVENUECAT_WEBHOOK_AUTH` | revenuecat-webhook | Any long random string; paste the same value in RevenueCat's webhook Authorization header |
 | `REVENUECAT_ENTITLEMENT_ID` | optional | Defaults to `pro` |
+| `REMINDERS_CRON_TOKEN` | send-reminders | Any long random string; the cron job sends it |
+| `EXPO_ACCESS_TOKEN` | optional, send-reminders | Only if Expo push security is turned on |
 
 `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` are provided automatically.
 
@@ -128,4 +168,5 @@ If the CLI asks for Docker, add `--use-api` to each deploy command.
 | `evaluate-speaking` | Diagnostic, single-question practice and full 3-part test; Part 3 follow-ups; silent or under-5-word answers score 0.0 |
 | `drills` | Fix-it drills: `generate` writes fresh practice sentences on the same rule as the student's mistakes; `check_speech` transcribes a Say-it recording and scores the words. Rate limited (30 lessons, 150 speech checks a day) |
 | `delete-account` | Verifies the JWT, removes storage files and rows, deletes the auth user. Body: `{ "confirm": "DELETE" }` |
+| `send-reminders` | Server push for Kilo's reminders in real builds, only when the phone's own schedule has run out. Body `{ "dryRun": true }` previews |
 | `revenuecat-webhook` | Mirrors the RevenueCat entitlement into `users.plan_status` and refills Speaking credits |

@@ -11,6 +11,7 @@ import { Nunito_500Medium, Nunito_700Bold, Nunito_800ExtraBold } from "@expo-goo
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from "@expo-google-fonts/inter";
 import { initEntitlements } from "@/lib/revenuecat";
 import { prefetchListeningAudio } from "@/lib/listeningAudioCache";
+import { useReminders } from "@/lib/useReminders";
 import { useAuthStore } from "@/store/useAuthStore";
 import { colors } from "@/theme/tokens";
 
@@ -28,6 +29,9 @@ export default function RootLayout() {
   });
 
   const ready = fontsLoaded || fontError != null;
+
+  // Kilo's study reminders: planned on the phone, re-planned whenever the app opens.
+  useReminders();
 
   // Restore the saved Supabase session and start listening for sign-in changes.
   useEffect(() => {

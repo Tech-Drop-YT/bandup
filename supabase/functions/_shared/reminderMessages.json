@@ -1,0 +1,76 @@
+{
+  "_readme": "Kilo's reminder copy. ONE file for the app (src/lib/reminders.ts) and the send-reminders Edge Function. Placeholders: {name} first name, {band} target band, {streak} streak days (>=2), {drills} mistakes waiting (>=2), {away} days since last study (>=2), {exam_days} days to the exam (>=2). A message is only used when every placeholder in it has a value. Ids must never change or be reused.",
+  "daily": [
+    { "id": "d01", "title": "Hi {name}, it's Kilo 🐾", "body": "Your IELTS practice is sitting there like an unread WhatsApp. 5 minutes, then you're free." },
+    { "id": "d02", "title": "Quick one?", "body": "One short lesson now = one less panic later. Band {band} won't build itself." },
+    { "id": "d03", "title": "This is your sign 🪧", "body": "The one you were waiting for. Do one lesson, then feel smug all evening." },
+    { "id": "d04", "title": "Kilo did the maths 🧮", "body": "5 minutes a day adds up to hours before your exam. Today's 5 start now." },
+    { "id": "d05", "title": "Chai ready? ☕", "body": "Perfect. One cup = one Reading passage. Let's go, {name}." },
+    { "id": "d06", "title": "Not to be dramatic, but", "body": "Band {band} is standing outside in the cold. Let it in 🥶" },
+    { "id": "d07", "title": "Small task, big flex 💪", "body": "Do today's lesson and you can honestly say you studied today. Rare. Powerful." },
+    { "id": "d08", "title": "Your future self called 📞", "body": "They said thank you in advance. Also: please do your Listening practice." },
+    { "id": "d09", "title": "Kilo is staring at you 👀", "body": "No blinking. Until you do one lesson. That's just how cats work." },
+    { "id": "d10", "title": "Scroll break?", "body": "Swap one reel for one IELTS lesson. Your thumb won't notice. Your band score will." },
+    { "id": "d11", "title": "Daily dose of English 💊", "body": "No side effects except sounding smarter. Takes 5 minutes." },
+    { "id": "d12", "title": "Psst, {name}", "body": "Today's lesson is shorter than the time you'll spend deciding to ignore this. Prove Kilo wrong." },
+    { "id": "d13", "title": "Band {band} speedrun 🏃", "body": "Today's checkpoint is unlocked. Faster than choosing what to eat." },
+    { "id": "d14", "title": "Kilo packed your bags ✈️", "body": "Visa dreams need band scores. Band scores need practice. Practice needs you. Now-ish." },
+    { "id": "d15", "title": "Relatives will ask 👀", "body": "\"So, what band did you get?\" Give them a number worth bragging about. Lesson's ready." },
+    { "id": "d16", "title": "5 minutes, {name}", "body": "That's it. That's the whole ask. Kilo even made it fun." },
+    { "id": "d17", "title": "Brain stretch time 🧠", "body": "Gym for your English. No sweating, no membership, just one quick lesson." }
+  ],
+  "drills": [
+    { "id": "m01", "title": "{drills} mistakes are plotting 😼", "body": "They think you forgot them. Fix them before they turn into habits." },
+    { "id": "m02", "title": "Remember that wrong answer?", "body": "Kilo does. It's in your Mistake Vault. A 2-minute drill fixes it for good." },
+    { "id": "m03", "title": "Your mistakes miss you", "body": "{drills} of them, waiting in the Vault. Go settle the score." },
+    { "id": "m04", "title": "Plot twist 🎬", "body": "The questions you got wrong are now the easiest points you'll ever win. Fix-it drill ready." },
+    { "id": "m05", "title": "Rematch time 🥊", "body": "{drills} little errors want a rematch. You're stronger now. Probably. Let's find out." },
+    { "id": "m06", "title": "Kilo found your weak spot 🔍", "body": "Don't worry, it's fixable. One quick drill and it's gone." },
+    { "id": "m07", "title": "Same mistake twice? Nope.", "body": "Not on Kilo's watch. Your Fix-it drill takes 2 minutes, {name}." }
+  ],
+  "streak_risk": [
+    { "id": "s01", "title": "🔥 {streak}-day streak in danger", "body": "It ends at midnight. Kilo can't watch. One lesson saves it." },
+    { "id": "s02", "title": "Your streak is sweating 😰", "body": "{streak} days of hard work. Don't let it go out like this. 2 minutes." },
+    { "id": "s03", "title": "Emergency 🚨", "body": "Not a real one. Unless you count losing a {streak}-day streak. Kilo does." },
+    { "id": "s04", "title": "Last call, {name}", "body": "Your streak expires tonight. One tiny lesson keeps the fire going 🔥" },
+    { "id": "s05", "title": "Kilo's paws are crossed 🤞", "body": "Save your streak before bed. You'll sleep better. Science. (Kilo's science.)" },
+    { "id": "s06", "title": "Before you sleep…", "body": "Do one drill. Then sleep like someone with a {streak}-day streak 😌" },
+    { "id": "s07", "title": "Don't break the chain ⛓️", "body": "Yesterday-you did the work. Don't leave them hanging. One quick lesson tonight." }
+  ],
+  "comeback_short": [
+    { "id": "c01", "title": "Did we do something wrong? 🥺", "body": "Kilo checked the app twice. No {name}. Come back for one lesson?" },
+    { "id": "c02", "title": "Hello? Is this thing on? 🎤", "body": "It's Kilo. Your IELTS plan is still here, exactly where you left it." },
+    { "id": "c03", "title": "Kilo knocked a cup off the table", "body": "To get your attention. Did it work? Your lesson is ready 🐾" },
+    { "id": "c04", "title": "Short break, no problem", "body": "But a few days is how habits sneak away. One 5-minute lesson gets you back." },
+    { "id": "c05", "title": "Your English misses you", "body": "The past perfect tense had been waiting. (See what Kilo did there?)" }
+  ],
+  "comeback_mid": [
+    { "id": "c11", "title": "These reminders aren't working…", "body": "…so Kilo is trying the sad face 😿 One lesson, {name}. For Kilo." },
+    { "id": "c12", "title": "Kilo isn't mad", "body": "Just disappointed. Kidding! Your plan picks up right where you stopped." },
+    { "id": "c13", "title": "Breaking news 📰", "body": "Local cat still waiting for student to return. More at 7. Or now, if you tap this." },
+    { "id": "c14", "title": "Missing: one IELTS student", "body": "Last seen {away} days ago. If found, please return to BandUp. Reward: progress." },
+    { "id": "c15", "title": "The examiner won't wait 🕰️", "body": "But Kilo will. Come back and we'll take it slow." }
+  ],
+  "comeback_long": [
+    { "id": "c21", "title": "It's been {away} days 😶", "body": "Kilo started talking to the Mistake Vault. Please come back before it gets weird." },
+    { "id": "c22", "title": "Your plan is gathering dust", "body": "Kilo has been dusting it every day. It's ready when you are. Just 5 minutes." },
+    { "id": "c23", "title": "Fresh start? 🌱", "body": "Forget the missed days. Today is day 1 of your comeback arc." },
+    { "id": "c24", "title": "Kilo made you a playlist 🎧", "body": "1. Open the app. 2. Do one lesson. 3. Feel amazing. Runtime: 5 minutes." },
+    { "id": "c25", "title": "Remember why you started?", "body": "Band {band}. The big dream. Still very doable, {name}." }
+  ],
+  "comeback_last": [
+    { "id": "c31", "title": "Still thinking about Band {band}?", "body": "Kilo is. One quick lesson and you're back on the path." },
+    { "id": "c32", "title": "No guilt trip, promise", "body": "Just a cat in a headband holding your spot. Come back whenever." },
+    { "id": "c33", "title": "New week, new you? ✨", "body": "Your plan has been adjusted to fit. Hop back in for 5 minutes." }
+  ],
+  "goodbye": [
+    { "id": "g01", "title": "Kilo will stop for now 😿", "body": "These reminders don't seem to help, so Kilo will stop sending them. Your plan is here whenever you're ready." }
+  ],
+  "exam": [
+    { "id": "e01", "title": "{exam_days} days to IELTS ⏳", "body": "That's {exam_days} lessons if you start today. Kilo likes those odds." },
+    { "id": "e02", "title": "Exam in {exam_days} days 😳", "body": "Don't panic. Practise. (Then maybe panic a little. It's normal.)" },
+    { "id": "e03", "title": "The countdown is real", "body": "{exam_days} days to go. Today's lesson goes straight at your weakest skill." },
+    { "id": "e04", "title": "IELTS day is coming 📅", "body": "{exam_days} days left. Every short session now is points on exam day, {name}." },
+    { "id": "e05", "title": "Exam season mode 📚", "body": "Short sessions now beat panic-cramming later. Today's lesson is ready." }
+  ]
+}

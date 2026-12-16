@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Alert, Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Alert, Image, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { router } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -7,6 +8,7 @@ import { SvgXml } from "react-native-svg";
 import { Button } from "@/components/Button";
 import { HOME_ICONS, PRACTICE_ICONS } from "@/components/tabs/tabIcons";
 import { deleteAccount } from "@/lib/backend";
+import { requestReminderPermission } from "@/lib/reminders";
 import { useProAccess } from "@/lib/revenuecat";
 import { PAYWALL_ENABLED } from "@/config/flags";
 import { useAuthStore } from "@/store/useAuthStore";
@@ -36,6 +38,39 @@ export default function ProfileTab() {
   const testType = (profile?.test_type ?? onboarding.module) === "general" ? "General Training" : "Academic";
   const streak = profile?.streak_count ?? 0;
   const credits = profile?.speaking_credits ?? 0;
+  const remindersOn = onboarding.remindersOn;
+  const reminderTime = formatTime(onboarding.reminderHour, onboarding.reminderMinute);
+
+  const toggleReminders = async () => {
+    if (remindersOn) {
+      onboarding.setRemindersOn(false);
+      return;
+    }
+    const granted = await requestReminderPermission();
+    if (granted) {
+      onboarding.setNotificationsEnabled(true);
+      onboarding.setRemindersOn(true);
+    } else {
+      Alert.alert("Notifications are off", "Turn on notifications for BandUp in your phone settings so Kilo can remind you.", [
+        { text: "Not now", style: "cancel" },
+        { text: "Open settings", onPress: () => void Linking.openSettings() },
+      ]);
+    }
+  };
+
+  const pickReminderTime = () => {
+    if (Platform.OS !== "android") return;
+    const value = new Date();
+    value.setHours(onboarding.reminderHour, onboarding.reminderMinute, 0, 0);
+    DateTimePickerAndroid.open({
+      value,
+      mode: "time",
+      is24Hour: false,
+      onChange: (event, date) => {
+        if (event.type === "set" && date) onboarding.setReminderTime(date.getHours(), date.getMinutes());
+      },
+    });
+  };
 
   const expires = profile?.plan_expires_at ? new Date(profile.plan_expires_at) : null;
   const daysLeft = expires ? Math.max(0, Math.ceil((expires.getTime() - Date.now()) / 86400000)) : null;
@@ -131,6 +166,13 @@ export default function ProfileTab() {
           <Row label="Daily goal" value={`${minutes} min a day`} last />
         </Card>
 
+        {/* Reminders */}
+        <Text style={styles.section}>Reminders</Text>
+        <Card padded={false}>
+          <Row label="Kilo's study reminders" value={remindersOn ? "On" : "Off"} onPress={() => void toggleReminders()} />
+          <Row label="Reminder time" value={reminderTime} onPress={remindersOn && Platform.OS === "android" ? pickReminderTime : undefined} last />
+        </Card>
+
         {/* Account */}
         <Text style={styles.section}>Account</Text>
         <Card padded={false}>
@@ -148,6 +190,11 @@ export default function ProfileTab() {
       </ScrollView>
     </View>
   );
+}
+
+function formatTime(hour: number, minute: number): string {
+  const h = hour % 12 === 0 ? 12 : hour % 12;
+  return `${h}:${String(minute).padStart(2, "0")} ${hour < 12 ? "AM" : "PM"}`;
 }
 
 function Card({ children, padded = true }: { children: React.ReactNode; padded?: boolean }) {

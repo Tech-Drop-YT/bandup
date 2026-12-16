@@ -18,6 +18,7 @@ import { exercisesFromCards, isObjectiveCard, shuffle } from "./generate";
 import { isCoachItem, itemKey, itemsToExercises } from "./coach";
 import { vaultRowToCard } from "./vaultRow";
 import type { CoachPlan, DrillSource, Exercise, Lesson, VaultCard } from "./types";
+import { noteStudiedToday } from "@/lib/reminders";
 
 export type LessonRequest = {
   /** Weakness / vault skill tag to practise. */
@@ -271,6 +272,7 @@ export type LessonResult = {
 
 /** Saves the lesson (XP, streak, weakness tracker, vault dates). Returns server totals, or null when not saved. */
 export async function finishLesson(r: LessonResult): Promise<{ xp: number; xp_total: number; streak_count: number } | null> {
+  noteStudiedToday();
   const sb = getSupabase();
   if (!sb || !useAuthStore.getState().user) return null;
   const vault = Object.entries(r.vault)
