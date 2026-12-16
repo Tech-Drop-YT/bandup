@@ -32,8 +32,9 @@ export function ExaminerPrompt({ prompt, speak = true, listening = false, mood }
 
   // speakScript picks the best voice and falls back to the default one if that voice fails.
   const say = useCallback(async () => {
-    handle.current?.stop();
     await preloadVoices();
+    // Stop after the await, so overlapping calls each cancel the chain they replace.
+    handle.current?.stop();
     if (!alive.current || !speakRef.current) return;
     handle.current = speakScript(prompt, {
       onSpeaker: (name) => alive.current && setTalking(name != null),

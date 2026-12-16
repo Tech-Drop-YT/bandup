@@ -51,7 +51,12 @@ export function useBadgesHydrated(): boolean {
     if (done) return;
     const unsub = useBadgeStore.persist.onFinishHydration(() => setDone(true));
     if (useBadgeStore.persist.hasHydrated()) setDone(true);
-    return unsub;
+    // If the saved state can't be read, go on with defaults rather than waiting forever.
+    const t = setTimeout(() => setDone(true), 2000);
+    return () => {
+      unsub();
+      clearTimeout(t);
+    };
   }, [done]);
   return done;
 }

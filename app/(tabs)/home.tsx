@@ -12,7 +12,7 @@ import { KiloHead } from "@/components/mascot/KiloHead";
 import { TAB_BAR_SPACE } from "@/components/tabs/TabBar";
 import { HOME_ICONS } from "@/components/tabs/tabIcons";
 import { icon, type PathIcon } from "@/components/tabs/pathIcons";
-import { humanizeTag, latestBands, overallFrom, useDashboard, type Module, type RoadmapTask, type Weakness } from "@/lib/dashboard";
+import { MODULES, humanizeTag, latestBands, overallFrom, useDashboard, type Module, type RoadmapTask, type Weakness } from "@/lib/dashboard";
 import { useAuthStore } from "@/store/useAuthStore";
 import { dayKeyFor, useRoadmapStore } from "@/store/useRoadmapStore";
 import { daysToExam, phaseLine, useTodayRoadmap } from "@/lib/personalize";
@@ -29,7 +29,6 @@ import { useBadges } from "@/lib/useBadges";
 import { overallBand } from "@/lib/scoring";
 import { colors, fonts } from "@/theme/tokens";
 
-const MODULE_KEYS: Module[] = ["listening", "reading", "writing", "speaking"];
 const MODULE_LABEL: Record<Module, string> = { listening: "Listening", reading: "Reading", writing: "Writing", speaking: "Speaking" };
 const SKILL_BADGES: { module: Module; color: string }[] = [
   { module: "listening", color: "#2F6BFF" },
@@ -89,7 +88,7 @@ export default function HomeTab() {
   const diagnostic = (profile?.diagnostic_scores as Partial<Record<Module, number>> | null | undefined) ?? localScores ?? null;
   const firstName = (profile?.full_name ?? (user?.user_metadata?.full_name as string | undefined) ?? "").trim().split(/\s+/)[0] ?? "";
   // Same as the Band Check result: the four skills, a skipped one counting as 0.
-  const diagBands = diagnostic ? MODULE_KEYS.map((m) => Number(diagnostic[m] ?? 0)) : [];
+  const diagBands = diagnostic ? MODULES.map((m) => Number(diagnostic[m] ?? 0)) : [];
   const startBand = diagBands.some((b) => b > 0) ? overallBand(diagBands) : null;
   // Done when it's saved on the account, taken on this phone, or the student already has any test attempts.
   const checkDoneEarly = localScores != null || profile?.diagnostic_completed_at != null || attempts.length > 0;
@@ -198,7 +197,7 @@ export default function HomeTab() {
         </View>
       </View>
 
-      {!hydrating && user ? <StreakToast streak={streak} top={insets.top + 6} userId={user.id} /> : null}
+      {!hydrating && user && profile ? <StreakToast streak={streak} top={insets.top + 6} userId={user.id} /> : null}
       {badges.fresh.length ? <BadgeCelebration badges={badges.fresh} onClose={badges.acknowledge} /> : null}
       <ScrollView
         ref={scrollRef}

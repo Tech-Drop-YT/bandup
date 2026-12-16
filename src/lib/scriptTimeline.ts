@@ -71,11 +71,14 @@ export function buildTimeline(testId: string, script: string): Timeline {
     used.add(pick);
     cast[s] = pick;
   };
-  for (const s of speakers) {
+  // Only the first three stand on the stage (TalkingScene); any others borrow Kilo.
+  const onStage = speakers.slice(0, 3);
+  for (const s of onStage) {
     const g = gender(s);
     if (g) take(s, g === "m" ? "theo" : "mira");
   }
-  for (const s of speakers) if (!cast[s]) take(s, null);
+  for (const s of onStage) if (!cast[s]) take(s, null);
+  for (const s of speakers.slice(3)) cast[s] = "kilo";
 
   // Time slices by length; a speaker change costs about half a second of silence.
   const GAP = 12;

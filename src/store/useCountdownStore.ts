@@ -7,7 +7,7 @@ type CountdownState = {
   /** "<examDate>" -> days left the last time Home showed it (drives the daily tick-down). */
   lastSeen: Record<string, number>;
   setSeen: (examDate: string, days: number) => void;
-  /** userId -> streak the last time Home celebrated it. */
+  /** userId -> streak Home last saw (drives the streak toast). */
   lastStreak: Record<string, number>;
   setLastStreak: (userId: string, n: number) => void;
 };
@@ -31,7 +31,12 @@ export function useCountdownHydrated(): boolean {
     if (done) return;
     const unsub = useCountdownStore.persist.onFinishHydration(() => setDone(true));
     if (useCountdownStore.persist.hasHydrated()) setDone(true);
-    return unsub;
+    // If the saved state can't be read, go on with defaults rather than waiting forever.
+    const t = setTimeout(() => setDone(true), 2000);
+    return () => {
+      unsub();
+      clearTimeout(t);
+    };
   }, [done]);
   return done;
 }
