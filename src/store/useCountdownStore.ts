@@ -1,7 +1,9 @@
-import { useEffect, useState } from "react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { hydrationGate, type PersistApi } from "@/store/hydrationGate";
+
+const gate = hydrationGate<CountdownState>((): PersistApi => useCountdownStore.persist);
 
 type CountdownState = {
   /** "<examDate>" -> days left the last time Home showed it (drives the daily tick-down). */
@@ -20,23 +22,9 @@ export const useCountdownStore = create<CountdownState>()(
       lastStreak: {},
       setLastStreak: (userId, n) => set((s) => ({ lastStreak: { ...s.lastStreak, [userId]: n } })),
     }),
-    { name: "bandup-countdown", version: 1, migrate: () => ({ lastSeen: {}, lastStreak: {} }), storage: createJSONStorage(() => AsyncStorage) },
+    { name: "bandup-countdown", version: 1, migrate: () => ({ lastSeen: {}, lastStreak: {} }), storage: createJSONStorage(() => AsyncStorage), onRehydrateStorage: gate.onRehydrateStorage },
   ),
 );
 
-/** True once the saved values have been read from the phone (so the daily tick compares with the real last value). */
-export function useCountdownHydrated(): boolean {
-  const [done, setDone] = useState(() => useCountdownStore.persist.hasHydrated());
-  useEffect(() => {
-    if (done) return;
-    const unsub = useCountdownStore.persist.onFinishHydration(() => setDone(true));
-    if (useCountdownStore.persist.hasHydrated()) setDone(true);
-    // If the saved state can't be read, go on with defaults rather than waiting forever.
-    const t = setTimeout(() => setDone(true), 2000);
-    return () => {
-      unsub();
-      clearTimeout(t);
-    };
-  }, [done]);
-  return done;
-}
+/** True once the saved values were read (or the read failed and defaults are used). A slow read is waited for. */
+export const useCountdownHydrated = gate.useReady;

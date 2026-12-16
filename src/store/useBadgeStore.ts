@@ -1,7 +1,9 @@
-import { useEffect, useState } from "react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { hydrationGate, type PersistApi } from "@/store/hydrationGate";
+
+const gate = hydrationGate<BadgeState>((): PersistApi => useBadgeStore.persist);
 
 type BadgeState = {
   /** user id -> badge id -> ISO day it was earned. Badges are never taken away. */
@@ -41,23 +43,10 @@ export const useBadgeStore = create<BadgeState>()(
     {
       name: "bandup-badges",
       version: 1,
-      storage: createJSONStorage(() => AsyncStorage),
+      storage: createJSONStorage(() => AsyncStorage), onRehydrateStorage: gate.onRehydrateStorage,
     },
   ),
 );
 
-export function useBadgesHydrated(): boolean {
-  const [done, setDone] = useState(() => useBadgeStore.persist.hasHydrated());
-  useEffect(() => {
-    if (done) return;
-    const unsub = useBadgeStore.persist.onFinishHydration(() => setDone(true));
-    if (useBadgeStore.persist.hasHydrated()) setDone(true);
-    // If the saved state can't be read, go on with defaults rather than waiting forever.
-    const t = setTimeout(() => setDone(true), 2000);
-    return () => {
-      unsub();
-      clearTimeout(t);
-    };
-  }, [done]);
-  return done;
-}
+/** True once the saved values were read (or the read failed and defaults are used). A slow read is waited for. */
+export const useBadgesHydrated = gate.useReady;
