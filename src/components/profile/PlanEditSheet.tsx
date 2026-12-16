@@ -144,7 +144,8 @@ export function PlanEditSheet({
 }
 
 function asBand(n: number): TargetBand {
-  return (BANDS.find((b) => b === Math.round(n * 2) / 2) ?? 7) as TargetBand;
+  // Nearest band on the scale (a saved 5.5 shows as 6.0, not 7.0).
+  return [...BANDS].sort((a, b) => Math.abs(a - n) - Math.abs(b - n))[0] as TargetBand;
 }
 
 const styles = StyleSheet.create({

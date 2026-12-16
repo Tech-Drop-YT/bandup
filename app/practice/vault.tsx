@@ -111,7 +111,7 @@ function Vault() {
   // Opened from the Home path (light review near the exam): a finished session ticks that node.
   const { roadmap } = useLocalSearchParams<{ roadmap?: string }>();
   const reviewed = stats.gotIt + stats.again;
-  const sessionDone = queue != null && !card && reviewed > 0;
+  const sessionDone = queue != null && !card && reviewed > 0 && !sampleMode;
   useEffect(() => {
     if (sessionDone) finishRoadmap(roadmap);
   }, [sessionDone, roadmap]);

@@ -21,7 +21,8 @@ export const useBadgeStore = create<BadgeState>()(
       record: (userId, ids) =>
         set((s) => {
           const mine = { ...(s.earned[userId] ?? {}) };
-          const day = new Date().toISOString().slice(0, 10);
+          const now = new Date();
+          const day = `${now.getFullYear()}-${`${now.getMonth() + 1}`.padStart(2, "0")}-${`${now.getDate()}`.padStart(2, "0")}`;
           for (const id of ids) if (!mine[id]) mine[id] = day;
           return { earned: { ...s.earned, [userId]: mine } };
         }),

@@ -84,7 +84,7 @@ export const badgeTones = {
   blue: [raw.colors.primary, raw.colors.primaryShadow, raw.colors.primaryTint],
   violet: ["#7C5CFF", "#5B3FD6", "#EDE8FF"],
   orange: ["#FF8A1F", "#D96A00", "#FFEBD6"],
-  red: ["#F04438", "#B42318", "#FDECEC"],
+  red: [raw.colors.error, raw.colors.errorDeep, raw.colors.errorTint],
   green: [raw.colors.success, raw.colors.successDeep, raw.colors.successTint],
   gold: [raw.colors.xpGold, raw.colors.xpGoldLip, raw.colors.warnTint],
 } as const;

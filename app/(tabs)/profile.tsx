@@ -49,7 +49,7 @@ export default function ProfileTab() {
   const credits = profile?.speaking_credits ?? 0;
   const { attempts, mocks } = useDashboard();
   const localScores = useDiagnosticStore((s) => s.scores);
-  const diagnosticDone = localScores != null || profile?.diagnostic_completed_at != null || attempts.length > 0;
+  const diagnosticDone = localScores != null || profile?.diagnostic_completed_at != null || attempts.some((a) => a.mode === "diagnostic");
   // Read-only here (ready=false): Home records new badges so it can celebrate them.
   const badges = useBadges(user?.id ?? null, { attempts, mocks, streak, diagnosticDone, target }, false);
   const earnedCount = badges.rows.filter((r) => r.earned).length;

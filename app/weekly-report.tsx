@@ -13,7 +13,7 @@ import { openTest } from "@/components/test/TestRow";
 import { firstSample } from "@/content/practiceTests";
 import { useDashboard } from "@/lib/dashboard";
 import { daysToExam } from "@/lib/personalize";
-import { MODULE_NAME, buildWeeklyReport } from "@/lib/weeklyReport";
+import { MODULE_NAME, buildWeeklyReport, liveStreak } from "@/lib/weeklyReport";
 import { useAuthStore } from "@/store/useAuthStore";
 import { useOnboardingStore } from "@/store/useOnboardingStore";
 import { colors, fonts } from "@/theme/tokens";
@@ -34,7 +34,7 @@ function WeeklyReportScreen() {
   const { attempts, mocks, weaknesses, loading } = useDashboard();
   const target = profile?.target_band != null ? Number(profile.target_band) : local.targetBand;
   const examDate = profile ? profile.exam_date : local.examPreset === "unbooked" ? null : local.examDate;
-  const streak = profile?.streak_count ?? 0;
+  const streak = liveStreak(profile?.streak_count ?? 0, profile?.last_active_date);
 
   const report = useMemo(
     () =>
@@ -53,6 +53,7 @@ function WeeklyReportScreen() {
   const startFocus = () => {
     if (focus.action === "drill") openDrill({ source: "progress", tag: focus.tag, module: focus.module });
     else if (focus.action === "mock") router.push("/mock-exam/session");
+    else if (focus.action === "review") router.push("/practice/vault");
     else if (focus.action === "test" && focus.module) openTest(focus.module, firstSample(focus.module).id);
     else router.navigate("/practice");
   };
@@ -61,6 +62,8 @@ function WeeklyReportScreen() {
       ? "Start a Fix-it lesson"
       : focus.action === "mock"
         ? "Start a full mock"
+        : focus.action === "review"
+          ? "Review my saved mistakes"
         : focus.action === "test"
           ? `Practise ${focus.module ? MODULE_NAME[focus.module] : ""}`
           : "Find a test";
@@ -84,14 +87,14 @@ function WeeklyReportScreen() {
         <ActivityIndicator color={colors.primary} style={{ marginTop: 80 }} />
       ) : (
         <ScrollView contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 32 }]} showsVerticalScrollIndicator={false}>
-          <ExaminerPrompt prompt={report.headline} mood={report.mood} />
+          <ExaminerPrompt prompt={report.headline} mood={report.mood} againLabel="Hear Kilo again" />
 
           {/* The week at a glance */}
           <Card>
             <Text style={styles.kicker}>THIS WEEK</Text>
             <View style={styles.days}>
               {report.days.map((d, i) => (
-                <View key={i} style={styles.day}>
+                <View key={i} style={styles.day} accessible accessibilityLabel={`${d.name}${d.isToday ? " (today)" : ""}: ${d.active ? "practised" : "no practice"}`}>
                   <View style={[styles.dayDot, d.active && styles.dayOn, d.isToday && !d.active && styles.dayToday]}>
                     {d.active ? (
                       <Svg width={14} height={14} viewBox="0 0 24 24">
@@ -144,7 +147,7 @@ function WeeklyReportScreen() {
 
           {/* Next week */}
           <View style={styles.focus}>
-            <Text style={[styles.kicker, { color: colors.accentSky }]}>NEXT WEEK&apos;S FOCUS</Text>
+            <Text style={[styles.kicker, { color: colors.white }]}>NEXT WEEK&apos;S FOCUS</Text>
             <Text style={styles.focusTitle}>{focus.title}</Text>
             <Text style={styles.focusWhy}>{focus.why}</Text>
             <View style={{ marginTop: 6 }}>

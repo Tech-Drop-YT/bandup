@@ -4,6 +4,7 @@ import { Medal } from "@/components/badges/Medal";
 import { Tap } from "@/components/Tap";
 import { progressText, type BadgeStats } from "@/lib/badges";
 import type { BadgeRow } from "@/lib/useBadges";
+import { fromIsoDate } from "@/store/useOnboardingStore";
 import { colors, fonts } from "@/theme/tokens";
 
 /** Profile badge shelf: earned medals first, locked ones grey with what's left to do. */
@@ -20,6 +21,7 @@ export function BadgeGrid({ rows, stats }: { rows: BadgeRow[]; stats: BadgeStats
               onPress={() => setPicked(picked === badge.id ? null : badge.id)}
               style={[styles.cell, picked === badge.id && styles.cellOn]}
               accessibilityRole="button"
+              accessibilityState={{ selected: picked === badge.id }}
               accessibilityLabel={`${badge.title}. ${earned ? "Earned" : `Locked. ${badge.how}. ${progressText(badge, stats)}`}`}
             >
               <Medal tone={badge.tone} glyph={badge.glyph} size={56} locked={!earned} />
@@ -43,8 +45,7 @@ export function BadgeGrid({ rows, stats }: { rows: BadgeRow[]; stats: BadgeStats
 }
 
 function formatDay(iso: string): string {
-  const [y, m, d] = iso.split("-").map(Number);
-  return new Date(y, m - 1, d).toLocaleDateString(undefined, {
+  return fromIsoDate(iso).toLocaleDateString("en-US", {
     day: "numeric",
     month: "short",
   });

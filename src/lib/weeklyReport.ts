@@ -4,6 +4,7 @@
  */
 import { MODULES, humanizeTag, latestBands, type Attempt, type Module, type Weakness } from "@/lib/dashboard";
 import type { Mood } from "@/components/cast/cast";
+import { MOCK_DAYS } from "@/lib/personalize";
 
 export const MODULE_NAME: Record<Module, string> = {
   listening: "Listening",
@@ -23,7 +24,7 @@ export type WeeklyReport = {
   /** e.g. "10 – 16 Dec" */
   range: string;
   /** Oldest first: one entry per day of the last 7, true when the student practised. */
-  days: { label: string; active: boolean; isToday: boolean }[];
+  days: { label: string; name: string; active: boolean; isToday: boolean }[];
   activeDays: number;
   tests: number;
   testsBefore: number;
@@ -36,17 +37,26 @@ export type WeeklyReport = {
     why: string;
     module?: Module;
     tag?: string;
-    action: "drill" | "test" | "mock" | "start";
+    action: "drill" | "test" | "mock" | "review" | "start";
   };
   headline: string;
   mood: Mood;
 };
 
-const DAY = 86_400_000;
 const WEEKDAY = ["S", "M", "T", "W", "T", "F", "S"];
+const WEEKDAY_NAME = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
-function startOfDay(d: Date): number {
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+/** Local midnight `offset` days from `d` (calendar days, so DST changes don't shift it). */
+function dayStart(d: Date, offset = 0): number {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate() + offset).getTime();
+}
+
+/** The saved streak only counts if the student practised today or yesterday. */
+export function liveStreak(count: number, lastActive: string | null | undefined, now = new Date()): number {
+  if (!count || !lastActive) return 0;
+  const [y, m, d] = lastActive.slice(0, 10).split("-").map(Number);
+  const last = new Date(y, (m ?? 1) - 1, d ?? 1).getTime();
+  return last >= dayStart(now, -1) ? count : 0;
 }
 
 function avg(list: number[]): number | null {
@@ -63,9 +73,9 @@ export function buildWeeklyReport(input: {
   now?: Date;
 }): WeeklyReport {
   const now = input.now ?? new Date();
-  const today = startOfDay(now);
-  const weekStart = today - 6 * DAY;
-  const prevStart = weekStart - 7 * DAY;
+  const today = dayStart(now);
+  const weekStart = dayStart(now, -6);
+  const prevStart = dayStart(now, -13);
   const at = (a: { created_at: string }) => new Date(a.created_at).getTime();
   const real = input.attempts.filter((a) => a.mode !== "diagnostic");
   const thisWeek = real.filter((a) => at(a) >= weekStart);
@@ -73,10 +83,11 @@ export function buildWeeklyReport(input: {
   const mocks = input.mocks.filter((m) => at(m) >= weekStart).length;
 
   const days = Array.from({ length: 7 }, (_, i) => {
-    const start = weekStart + i * DAY;
+    const start = dayStart(now, i - 6);
+    const end = dayStart(now, i - 5);
     const d = new Date(start);
-    const active = [...thisWeek, ...input.mocks].some((a) => at(a) >= start && at(a) < start + DAY);
-    return { label: WEEKDAY[d.getDay()], active, isToday: start === today };
+    const active = [...thisWeek, ...input.mocks].some((a) => at(a) >= start && at(a) < end);
+    return { label: WEEKDAY[d.getDay()], name: WEEKDAY_NAME[d.getDay()], active, isToday: start === today };
   });
   const activeDays = days.filter((d) => d.active).length;
 
@@ -111,11 +122,26 @@ export function buildWeeklyReport(input: {
   const current = latestBands(real);
   const lowest = MODULES.filter((m) => current[m] != null).sort((a, b) => (current[a] ?? 9) - (current[b] ?? 9))[0];
   let focus: WeeklyReport["focus"];
-  if (input.daysLeft != null && input.daysLeft >= 0 && input.daysLeft <= 14) {
+  const nextMock = input.daysLeft != null ? MOCK_DAYS.find((d) => d <= input.daysLeft!) : undefined;
+  if (input.daysLeft != null && input.daysLeft >= 0 && input.daysLeft <= 1) {
     focus = {
-      title: "Full timed mocks",
-      why: `Your exam is ${input.daysLeft === 0 ? "today" : `in ${input.daysLeft} ${input.daysLeft === 1 ? "day" : "days"}`}. Full mocks under real timing make test day feel familiar.`,
-      action: "mock",
+      title: input.daysLeft === 0 ? "Exam day" : "Light review, then rest",
+      why:
+        input.daysLeft === 0
+          ? "Your exam is today. Just a quick look at your saved mistakes to warm up, nothing new. You've got this."
+          : "Your exam is tomorrow. A short look at the mistakes you've fixed, nothing timed, then an early night.",
+      action: "review",
+    };
+  } else if (input.daysLeft != null && input.daysLeft >= 2 && input.daysLeft <= 14) {
+    focus = {
+      title: nextMock != null ? "Full timed mocks" : "Exam-style practice",
+      why:
+        nextMock != null
+          ? `Your exam is in ${input.daysLeft} days. Your plan has full mocks on the days when ${MOCK_DAYS.filter((d) => d <= input.daysLeft!).join(", ")} days are left. Real timing makes test day feel familiar.`
+          : `Your exam is in ${input.daysLeft} days. Keep sessions short and exam-style, and save your energy for the day.`,
+      module: nextMock == null ? weakest?.module : undefined,
+      tag: nextMock == null ? weakest?.skill_tag : undefined,
+      action: nextMock != null ? "mock" : weakest ? "drill" : "review",
     };
   } else if (input.daysLeft != null && input.daysLeft > 14 && input.daysLeft <= 21) {
     focus = {
@@ -159,6 +185,9 @@ export function buildWeeklyReport(input: {
       ? "Quiet week! Your streak and your band both need you back. Ten minutes tomorrow is enough to restart."
       : "No practice this week yet. Let's change that: start with one short test.";
     mood = "sad";
+  } else if (thisWeek.length === 0) {
+    headline = `You sat ${mocks === 1 ? "a full mock" : `${mocks} full mocks`} this week. That's the best practice there is before the exam.`;
+    mood = "cheer";
   } else if (improved.length && !slipped.length) {
     headline = `Great week! You practised on ${activeDays} ${activeDays === 1 ? "day" : "days"} and it shows.`;
     mood = "cheer";

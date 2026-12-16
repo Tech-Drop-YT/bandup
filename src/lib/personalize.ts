@@ -8,7 +8,7 @@
 import { useEffect, useState } from "react";
 import { getSupabase } from "@/lib/supabase";
 import { MODULES, humanizeTag, latestBands, type Attempt, type Module, type PracticeTest, type RoadmapTask, type Weakness } from "@/lib/dashboard";
-import { SAMPLE_TESTS } from "@/content/practiceTests";
+import { MOCK_MINUTES, SAMPLE_TESTS } from "@/content/practiceTests";
 import { todayKey, useRoadmapStore } from "@/store/useRoadmapStore";
 
 const LABEL: Record<Module, string> = { listening: "Listening", reading: "Reading", writing: "Writing", speaking: "Speaking" };
@@ -80,6 +80,13 @@ export type ExamPhase = "normal" | "final" | "eve" | "exam";
 
 /** Days before the exam that get a full timed mock in the final two weeks. */
 export const MOCK_DAYS = [14, 10, 7, 4];
+
+/** "80 min" -> "1 hr 20 min". */
+export function fmtMinutes(min: number): string {
+  const h = Math.floor(min / 60);
+  const m = min % 60;
+  return h ? `${h} hr${m ? ` ${m} min` : ""}` : `${m} min`;
+}
 
 /** Signed whole days from today to the exam date (negative once it has passed), or null. */
 export function daysToExam(iso: string | null | undefined): number | null {
@@ -153,9 +160,9 @@ export function buildPersonalizedTasks(inputs: Inputs): RoadmapTask[] {
     const mock: RoadmapTask = {
       title: "Full Mock",
       module: "listening",
-      minutes: 165,
+      minutes: MOCK_MINUTES,
       goal: "Sit a Full Timed Mock Exam",
-      focusReason: `${daysLeft} days to go. All four skills under real exam timing, so test day feels familiar. Take it when you have about 3 hours.`,
+      focusReason: `${daysLeft} days to go. All four skills under exam timing, so test day feels familiar. Take it when you have about ${fmtMinutes(MOCK_MINUTES)} free.`,
       taskCount: 4,
       kind: "mock",
     };
@@ -289,7 +296,15 @@ export async function generatePersonalizedRoadmap(userId: string, inputs: Inputs
  * Today's tasks for Home: the saved daily_roadmap row when there is one, otherwise a plan
  * generated from this student's data (only after the Quick Band Check, when there is data).
  */
-export function useTodayRoadmap(userId: string | null, saved: RoadmapTask[], ready: boolean, inputs: Inputs, fallback: RoadmapTask[]): RoadmapTask[] {
+export function useTodayRoadmap(
+  userId: string | null,
+  saved: RoadmapTask[],
+  ready: boolean,
+  inputs: Inputs,
+  fallback: RoadmapTask[],
+  /** daily_roadmap.completed_count: progress on today's plan saved from any device. */
+  serverDone = 0,
+): RoadmapTask[] {
   const day = todayKey();
   const key = `${userId}:${day}`;
   const local = useRoadmapStore((s) => (userId ? s.plans[key] : undefined));
@@ -299,6 +314,11 @@ export function useTodayRoadmap(userId: string | null, saved: RoadmapTask[], rea
 
   useEffect(() => {
     if (!needs || !userId) return;
+    // Today's plan was already started (maybe on another phone): keep it; the change applies tomorrow.
+    if (stale && serverDone > 0) {
+      useRoadmapStore.getState().clearStale(key);
+      return;
+    }
     let live = true;
     generatePersonalizedRoadmap(userId, inputs, { replace: stale })
       .then((t) => {
@@ -312,7 +332,7 @@ export function useTodayRoadmap(userId: string | null, saved: RoadmapTask[], rea
     // inputs are read once when the plan is generated; the plan then stays fixed for the day
     // unless the student changes their target, daily goal or exam date (stale).
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [needs, userId, day, stale]);
+  }, [needs, userId, day, stale, serverDone]);
 
   // The phone's copy wins over the fetched row: it is the same plan, or a newer re-plan.
   if (local?.length) return local;

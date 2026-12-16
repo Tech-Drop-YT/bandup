@@ -33,7 +33,9 @@ export type Badge = {
 };
 
 const bestBand = (s: BadgeStats) => Math.max(0, ...s.attempts.map((a) => a.overall_band), ...s.mocks.map((m) => m.overall_band));
-const triedModules = (s: BadgeStats) => MODULES.filter((m) => s.attempts.some((a) => a.module === m)).length;
+/** Practice tests only: the Quick Band Check and mock sections don't count. */
+const practice = (s: BadgeStats) => s.attempts.filter((a) => a.mode !== "diagnostic" && a.mode !== "mock_exam");
+const triedModules = (s: BadgeStats) => MODULES.filter((m) => practice(s).some((a) => a.module === m)).length;
 /** Overall band from the latest score in each skill; 0 until all four have a score. */
 const overallNow = (s: BadgeStats) => {
   const bands = latestBands(s.attempts);
@@ -93,7 +95,7 @@ export const BADGES: Badge[] = [
     cheer: "Ten tests done. Practice like this is what moves your band.",
     glyph: "10",
     tone: "green",
-    progress: (s) => [Math.min(s.attempts.length, 10), 10],
+    progress: (s) => [Math.min(practice(s).length, 10), 10],
   },
   {
     id: "rule-fixed",

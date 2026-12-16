@@ -15,7 +15,7 @@ import { icon, type PathIcon } from "@/components/tabs/pathIcons";
 import { MODULES, humanizeTag, latestBands, overallFrom, useDashboard, type Module, type RoadmapTask, type Weakness } from "@/lib/dashboard";
 import { useAuthStore } from "@/store/useAuthStore";
 import { dayKeyFor, useRoadmapStore } from "@/store/useRoadmapStore";
-import { daysToExam, phaseLine, useTodayRoadmap } from "@/lib/personalize";
+import { daysToExam, fmtMinutes, phaseLine, useTodayRoadmap } from "@/lib/personalize";
 import { openTest } from "@/components/test/TestRow";
 import { openDrill } from "@/components/drill/FixItCard";
 import { firstSample } from "@/content/practiceTests";
@@ -97,7 +97,7 @@ export default function HomeTab() {
   const daysLeft = daysToExam(examDate);
   const dailyMinutes = profile?.daily_minutes != null ? Number(profile.daily_minutes) : local.dailyMinutes;
   const inputs = { attempts, weaknesses, tests: bankTests, diagnostic, daysLeft, dailyMinutes, targetBand: target };
-  const tasks = useTodayRoadmap(user?.id ?? null, roadmap, checkDoneEarly && !loading, inputs, DEFAULT_TASKS).slice(0, 3);
+  const tasks = useTodayRoadmap(user?.id ?? null, roadmap, checkDoneEarly && !loading, inputs, DEFAULT_TASKS, roadmapDone).slice(0, 3);
   const phaseNote = checkDoneEarly ? phaseLine(daysLeft) : null;
   // Milestone badges: recorded (and celebrated once) after the account's numbers load.
   const badges = useBadges(user?.id ?? null, { attempts, mocks, streak, diagnosticDone: checkDoneEarly, target }, !loading && profile != null);
@@ -265,7 +265,7 @@ export default function HomeTab() {
             }
             const leftSide = i % 2 === 1;
             const title = node.kind === "task" ? node.task.title : "Your band report";
-            const sub = node.kind === "task" ? node.task.kind === "mock" ? "All 4 skills · ~3 hrs" : `${node.task.kind === "drill" ? "Fix-it" : node.task.kind === "review" ? "Review" : MODULE_LABEL[node.task.module]} · ${node.task.minutes} min` : "Unlocks after stage 1";
+            const sub = node.kind === "task" ? node.task.kind === "mock" ? `All 4 skills · ${fmtMinutes(node.task.minutes)}` : `${node.task.kind === "drill" ? "Fix-it" : node.task.kind === "review" ? "Review" : MODULE_LABEL[node.task.module]} · ${node.task.minutes} min` : "Unlocks after stage 1";
             return (
               <View key={i}>
                 <Tap
@@ -431,7 +431,7 @@ function buildDoNow(nodes: PathNode[], weaknesses: Weakness[], streak: number, s
     const weak = task.skillTag ? weaknesses.find((w) => w.skill_tag === task.skillTag) : undefined;
     return {
       state: "next",
-      kicker: task.kind === "mock" ? "DO THIS TODAY · ABOUT 3 HOURS" : `DO THIS NOW · ${task.minutes} MIN`,
+      kicker: task.kind === "mock" ? `DO THIS TODAY · ABOUT ${fmtMinutes(task.minutes).toUpperCase()}` : `DO THIS NOW · ${task.minutes} MIN`,
       title: task.goal ?? task.title,
       reason: weak
         ? `${humanizeTag(weak.skill_tag)} is at ${Math.round(weak.accuracy_percent)}% for you. ${task.focusReason ?? ""}`.trim()
@@ -546,7 +546,7 @@ function Popover({ node, taskIndex, x, top, width, onClose }: { node: PathNode; 
       task.kind === "drill"
         ? `${task.taskCount ?? 8} bite-size exercises · ${task.minutes} min`
         : task.kind === "mock"
-          ? `All 4 skills, timed · about ${Math.round(task.minutes / 60)} hours`
+          ? `All 4 skills, timed · about ${fmtMinutes(task.minutes)}`
           : task.kind === "review"
             ? `Saved mistakes · ${task.minutes} min`
             : `${task.taskCount ?? 1} ${(task.taskCount ?? 1) === 1 ? "task" : "tasks"} · ${task.minutes} min`;

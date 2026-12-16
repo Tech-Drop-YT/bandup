@@ -16,13 +16,15 @@ type Props = {
   /** Hold still and listen (e.g. while the student answers). */
   listening?: boolean;
   mood?: Mood;
+  /** Screen-reader label for the replay button. */
+  againLabel?: string;
 };
 
 /**
  * Kilo as the Speaking examiner: he says each question out loud, with his mouth moving,
  * like the real interview. "Hear again" repeats it. The text stays on screen as well.
  */
-export function ExaminerPrompt({ prompt, speak = true, listening = false, mood }: Props) {
+export function ExaminerPrompt({ prompt, speak = true, listening = false, mood, againLabel = "Hear the question again" }: Props) {
   const [talking, setTalking] = useState(false);
   const alive = useRef(true);
 
@@ -75,7 +77,7 @@ export function ExaminerPrompt({ prompt, speak = true, listening = false, mood }
         <View style={styles.bubble}>
           <Text style={styles.text}>{prompt}</Text>
           {speak ? (
-            <Tap onPress={() => void say()} accessibilityRole="button" accessibilityLabel="Hear the question again" hitSlop={8} style={styles.again}>
+            <Tap onPress={() => void say()} accessibilityRole="button" accessibilityLabel={againLabel} hitSlop={8} style={styles.again}>
               <Svg width={14} height={14} viewBox="0 0 24 24">
                 <Path d="M4 9v6h4l5 4V5L8 9H4Zm12.5 3a4.5 4.5 0 0 0-2.5-4v8a4.5 4.5 0 0 0 2.5-4Z" fill={colors.primary} />
               </Svg>

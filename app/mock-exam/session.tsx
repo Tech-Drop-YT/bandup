@@ -114,7 +114,8 @@ export default function MockExamSession() {
     setError(null);
     try {
       const reportId = await withTimeout(saveMockExam(all, (Date.now() - startedAt.current) / 1000), 20_000, "Saving your report");
-      finishRoadmap(roadmapRef.current);
+      // Only a mock with at least one scored section counts for today's plan.
+      if (all.some((s) => s.band > 0)) finishRoadmap(roadmapRef.current);
       router.replace({ pathname: "/test/report/[attemptId]", params: { attemptId: reportId } });
     } catch (e) {
       console.warn("[mock] saving the report failed", e instanceof Error ? e.message : e);

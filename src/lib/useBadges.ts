@@ -21,8 +21,16 @@ export function useBadges(userId: string | null, stats: Omit<BadgeStats, "rulesM
 
   useEffect(() => {
     if (!userId || !hydrated || !ready) return;
-    const known = useBadgeStore.getState().earned[userId] ?? {};
+    const record = useBadgeStore.getState().earned[userId];
+    const known = record ?? {};
     const added = nowEarned.filter((id) => !known[id]);
+    if (!record) {
+      // First time on this phone for this account: note what's already earned without a
+      // celebration (only a brand-new First Step is worth one).
+      useBadgeStore.getState().record(userId, added);
+      if (added.length === 1 && added[0] === "band-check") setFresh(BADGES.filter((b) => b.id === "band-check"));
+      return;
+    }
     if (!added.length) return;
     useBadgeStore.getState().record(userId, added);
     setFresh((f) => [...f, ...BADGES.filter((b) => added.includes(b.id))]);

@@ -114,7 +114,7 @@ async function loadDashboard(userId: string): Promise<DashboardData> {
       .limit(200),
     sb.from("daily_roadmap").select("task_1_json, task_2_json, task_3_json, completed_count").eq("user_id", userId).eq("roadmap_date", localDate()).maybeSingle(),
     sb.from("mistake_vault").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("is_archived", false),
-    sb.from("user_attempts").select("overall_band, created_at").eq("user_id", userId).eq("module", "mock").order("created_at", { ascending: true }).limit(100),
+    sb.from("user_attempts").select("overall_band, created_at").eq("user_id", userId).eq("module", "mock").eq("is_valid_attempt", true).gt("overall_band", 0).order("created_at", { ascending: false }).limit(100),
   ]);
   for (const r of [attempts, weaknesses, tests, roadmap, vault, mocks]) if (r.error) console.warn("[dashboard]", r.error.message);
 
@@ -135,7 +135,8 @@ async function loadDashboard(userId: string): Promise<DashboardData> {
       : [],
     roadmapDone: Number(roadmap.data?.completed_count ?? 0),
     vaultCount: vault.count ?? 0,
-    mocks: (mocks.data ?? []).map((m) => ({ overall_band: Number(m.overall_band), created_at: m.created_at })),
+    // Fetched newest first so the limit keeps the latest; stored oldest first.
+    mocks: (mocks.data ?? []).map((m) => ({ overall_band: Number(m.overall_band), created_at: m.created_at })).reverse(),
   };
 }
 
