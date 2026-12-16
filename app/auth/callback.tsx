@@ -7,11 +7,15 @@ import { completeOAuth, parseAuthCallbackUrl, type AuthCallbackParams } from "@/
 import { useAuthStore } from "@/store/useAuthStore";
 import { colors } from "@/theme/tokens";
 
-/** Waits a moment for a session the in-app browser flow may be applying at the same time. */
+/**
+ * Waits a moment for a session the in-app browser flow may be applying at the same time, and
+ * for its profile, so the paywall check after sign-in sees the account's server plan.
+ */
 async function waitForSession(ms: number): Promise<boolean> {
   const end = Date.now() + ms;
   while (Date.now() < end) {
-    if (useAuthStore.getState().session) return true;
+    const { session, profile } = useAuthStore.getState();
+    if (session && profile?.id === session.user.id) return true;
     await new Promise((r) => setTimeout(r, 150));
   }
   return Boolean(useAuthStore.getState().session);
@@ -50,7 +54,7 @@ export default function AuthCallbackRoute() {
       } catch (err) {
         console.warn("[auth] callback sign-in failed", (err as Error).message);
       }
-      const signedIn = await waitForSession(3000);
+      const signedIn = await waitForSession(10000);
       if (!active) return;
       // Home sits behind ProGate, which sends anyone without a trial or Pro plan to the paywall.
       if (signedIn) await goAfterAuth();

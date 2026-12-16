@@ -81,8 +81,8 @@ written by the app. To give a test account Pro by hand:
 -- Stays Pro for good (needs migration 20261216000000_comp_pro_accounts.sql):
 update public.users set plan_comp = true where email = 'you@example.com';
 
--- Or Pro for 30 days:
-update public.users set plan_status = 'pro', plan_expires_at = now() + interval '30 days', speaking_credits = 20
+-- Or Pro for 30 days (also clears a comp, which would otherwise keep it Pro for good):
+update public.users set plan_comp = false, plan_status = 'pro', plan_expires_at = now() + interval '30 days', speaking_credits = 20
 where email = 'you@example.com';
 ```
 
