@@ -53,6 +53,12 @@
     "backgroundColor": "#F8FAFC",
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "045a49a4-864c-4bae-b285-0495b9c29a3b"
+      }
+    },
+    "owner": "khandilshadsiraj"
   }
 }

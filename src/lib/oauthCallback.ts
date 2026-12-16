@@ -1,4 +1,5 @@
 import * as Linking from "expo-linking";
+import Constants, { ExecutionEnvironment } from "expo-constants";
 import type { Session } from "@supabase/supabase-js";
 import { requireSupabase } from "@/lib/supabase";
 
@@ -11,6 +12,21 @@ export function oauthRedirectUri(): string {
   // Same result as expo-auth-session's makeRedirectUri({ path: "auth/callback" }), without
   // pulling in expo-crypto, whose native module intermittently failed to load in Expo Go.
   return Linking.createURL("auth/callback");
+}
+
+/**
+ * Expo Go only: Supabase refuses a redirect to a bare LAN IP (exp://192.168.0.5:8081/...) even
+ * when exp://** is allowed, and silently sends the browser to the Site URL instead, so the
+ * Google screen just keeps loading after an account is picked. Returns a readable error with
+ * the address that works (the same IP through nip.io), or null when the redirect is fine.
+ * `npm start` (scripts/start-expo.mjs) serves Expo on the nip.io address so this never fires.
+ */
+export function expoGoRedirectProblem(redirect: string = oauthRedirectUri()): string | null {
+  if (Constants.executionEnvironment !== ExecutionEnvironment.StoreClient) return null;
+  const m = /^exp:\/\/(\d{1,3}(?:\.\d{1,3}){3})(:\d+)?/.exec(redirect);
+  if (!m) return null;
+  const nip = `exp://${m[1].replace(/\./g, "-")}.nip.io${m[2] ?? ""}`;
+  return `Google sign-in can't return to ${m[0]} in Expo Go. Close Expo Go, open ${nip} instead (or start Expo with "npm start"), then try again. Email login works on either address.`;
 }
 
 export type AuthCallbackParams = {
@@ -46,7 +62,7 @@ export function completeOAuth(params: AuthCallbackParams): Promise<Session | nul
   if (!key) return Promise.resolve(null);
   const existing = exchanges.get(key);
   if (existing) return existing;
-  const task = (async () => {
+  const work = (async () => {
     const sb = requireSupabase();
     if (params.code) {
       const { data, error } = await sb.auth.exchangeCodeForSession(params.code);
@@ -58,6 +74,11 @@ export function completeOAuth(params: AuthCallbackParams): Promise<Session | nul
     if (error) throw error;
     return data.session;
   })();
+  // A stalled request gives up after 20 s and is evicted below, so a retry starts fresh.
+  const task = Promise.race([
+    work,
+    new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Google sign-in timed out. Please try again.")), 20000)),
+  ]);
   exchanges.set(key, task);
   task.catch(() => exchanges.delete(key));
   return task;
