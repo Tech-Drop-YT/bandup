@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { Platform } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import type { Session, Subscription, User } from "@supabase/supabase-js";
-import { completeOAuth, oauthRedirectUri, parseAuthCallbackUrl } from "@/lib/oauthCallback";
+import { completeOAuth, expoGoRedirectProblem, oauthRedirectUri, parseAuthCallbackUrl } from "@/lib/oauthCallback";
 import { saveDiagnosticWeaknesses } from "@/lib/diagnosticWeakness";
 import { getSupabase, requireSupabase } from "@/lib/supabase";
 import { useAppStore } from "@/store/useAppStore";
@@ -318,6 +318,9 @@ export const useAuthStore = create<AuthState>((set, get) => {
           return { cancelled: false };
         }
 
+        const problem = expoGoRedirectProblem(redirectTo);
+        if (problem) throw new Error(problem);
+
         const { data, error } = await sb.auth.signInWithOAuth({
           provider: "google",
           options: { redirectTo, skipBrowserRedirect: true, queryParams: { prompt: "select_account" } },
@@ -327,8 +330,9 @@ export const useAuthStore = create<AuthState>((set, get) => {
 
         const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
         if (result.type !== "success" || !result.url) {
-          // On some Android devices the browser closes and the deep link opens app/auth/callback
-          // instead; that route finishes sign-in, so this isn't treated as an error.
+          // On Android the app often comes back to the front a moment before the redirect URL
+          // arrives, which reads as "dismiss". The deep link then opens app/auth/callback, which
+          // finishes sign-in, so this isn't treated as an error.
           return { cancelled: true };
         }
 

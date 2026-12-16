@@ -77,7 +77,7 @@ Plan columns (`plan_status`, `plan_expires_at`, `speaking_credits`, `streak_coun
 written by the app. To give a test account Pro by hand:
 
 ```sql
-update public.users set plan_status = 'pro', plan_expires_at = now() + interval '30 days', speaking_credits = 20
+update public.users set plan_comp = true  -- stays Pro for good (migration 20261216000000); or set plan_status = 'pro', plan_expires_at = now() + interval '30 days'
 where email = 'you@example.com';
 ```
 

@@ -37,4 +37,6 @@ BandUp is an IELTS preparation app for Android (React Native + Expo). Follow the
 ## Monetization flow
 - Nothing is free: a 3-day free trial, then BandUp Pro (RevenueCat + Google Play).
 - Flow order: Onboarding -> Quick Band Check -> result ("Build my Band X plan") -> Sign up / Log in -> Reminders (notifications) -> **BandUp Pro paywall** -> main tabs. The paywall belongs **after signup**, never before it. The routing lives in `src/lib/afterAuth.ts` (`goAfterAuth`, `goAfterRemindersStep`); `ProGate` in `app/(tabs)/_layout.tsx` is the backstop.
-- **Paused:** `PAYWALL_ENABLED = false` in `src/config/flags.ts`. While false, every tab opens for a signed-in user, `/paywall` redirects away and no purchase sheet appears. Keep `app/paywall.tsx`, `src/lib/revenuecat.ts` and `supabase/functions/revenuecat-webhook` intact; set the flag to `true` when Google Play Billing is ready.
+- **On** (since 2026-12-16): `PAYWALL_ENABLED = true` in `src/config/flags.ts`. Set it to `false` to pause (every tab opens, `/paywall` redirects away, no purchase sheet). Keep `app/paywall.tsx`, `src/lib/revenuecat.ts` and `supabase/functions/revenuecat-webhook` intact.
+- A live plan on the server (`public.users.plan_status`) unlocks the app even when RevenueCat reports no purchase. Test accounts stay Pro with `plan_comp = true` (migration `20261216000000_comp_pro_accounts.sql`); never hardcode an email in the app.
+- Google sign-in in Expo Go needs the nip.io address (`npm start` serves it); Supabase Redirect URLs must list `exp://**` and `bandup://**`.

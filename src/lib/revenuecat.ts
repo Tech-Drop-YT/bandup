@@ -117,8 +117,21 @@ function fromProfile(profile: Profile | null): Pick<EntitlementState, "status" |
   return { status: live ? status : "expired", expiresAt, willRenew: profile?.plan_will_renew ?? null };
 }
 
+/**
+ * A store purchase wins; otherwise a live plan set on the server (public.users) still counts,
+ * so a comped test account or a plan granted by the webhook unlocks the app even when
+ * RevenueCat on this phone reports nothing.
+ */
 function applyCustomerInfo(info: CustomerInfo) {
-  useEntitlementStore.setState({ ...fromCustomerInfo(info), source: "revenuecat", ready: true });
+  const fromStore = fromCustomerInfo(info);
+  if (fromStore.status === "expired") {
+    const server = fromProfile(useAuthStore.getState().profile);
+    if (server.status !== "expired") {
+      useEntitlementStore.setState({ ...server, source: "supabase", ready: true });
+      return;
+    }
+  }
+  useEntitlementStore.setState({ ...fromStore, source: "revenuecat", ready: true });
 }
 
 /** Points RevenueCat at the signed-in Supabase user so webhooks carry our user id. */
