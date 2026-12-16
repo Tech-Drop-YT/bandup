@@ -9,7 +9,8 @@ import * as Speech from "expo-speech";
  * A recorded MP3 (tests_bank.audio_url) always wins over this.
  */
 
-export type Segment = { speaker: number; text: string; pauseAfterMs: number };
+/** speaker: 0/1 voice slot; name: the script label (lower case), "narrator" before any label. */
+export type Segment = { speaker: number; name: string; text: string; pauseAfterMs: number };
 type VoicePair = { a: string | undefined; b: string | undefined; language: string };
 
 const RATE = 0.94;
@@ -57,7 +58,8 @@ export function preloadVoices(): Promise<VoicePair> {
   return voicesPromise;
 }
 
-const LABEL = /^\s*([A-Z][A-Za-z.' ]{0,24}|Speaker [A-Z0-9]|Man|Woman|Narrator)\s*:\s*/;
+/** "Name:" at the start of a line: "Clara:", "Student 1:", "Sarah-Jane:", "Speaker A:". Shared with scriptTimeline. */
+export const SPEAKER_LABEL = /^\s*([A-Z][A-Za-z0-9.'\- ]{0,24})\s*:\s*/;
 
 /**
  * Splits a script into sentences. Lines that start with "Name:" are speaker turns:
@@ -67,10 +69,11 @@ export function splitScript(script: string): Segment[] {
   const speakers: string[] = [];
   const out: Segment[] = [];
   let current = 0;
+  let currentName = "narrator";
   const paragraphs = script.split(/\n+/).map((p) => p.trim()).filter(Boolean);
   for (const para of paragraphs) {
     let body = para;
-    const m = para.match(LABEL);
+    const m = para.match(SPEAKER_LABEL);
     let changed = false;
     if (m) {
       const name = m[1].trim().toLowerCase();
@@ -78,13 +81,14 @@ export function splitScript(script: string): Segment[] {
       if (idx < 0) idx = speakers.push(name) - 1;
       changed = out.length > 0 && idx % 2 !== current;
       current = idx % 2;
+      currentName = name;
       body = para.slice(m[0].length);
     }
     if (changed && out.length) out[out.length - 1].pauseAfterMs = PAUSE_SPEAKER;
     const sentences = body.match(/[^.!?]+[.!?]+["')\]]*|[^.!?]+$/g) ?? [body];
     for (const s of sentences) {
       const text = s.trim();
-      if (text) out.push({ speaker: current, text, pauseAfterMs: PAUSE_SENTENCE });
+      if (text) out.push({ speaker: current, name: currentName, text, pauseAfterMs: PAUSE_SENTENCE });
     }
     if (out.length) out[out.length - 1].pauseAfterMs = Math.max(out[out.length - 1].pauseAfterMs, PAUSE_PARAGRAPH);
   }
@@ -106,7 +110,7 @@ export type SpeechHandle = { stop: () => void };
  */
 export function speakScript(
   script: string,
-  opts: { onStart?: () => void; onDone: () => void; /** A sentence starts (speaker 0 or 1), or null in the pause after it. */ onSpeaker?: (speaker: number | null) => void },
+  opts: { onStart?: () => void; onDone: () => void; /** A sentence starts (its speaker's label, see Segment.name), or null in the pause after it. */ onSpeaker?: (name: string | null) => void },
 ): SpeechHandle {
   let stopped = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
@@ -137,7 +141,7 @@ export function speakScript(
         volume: 1.0,
         onStart: () => {
           if (i === 0) opts.onStart?.();
-          opts.onSpeaker?.(seg.speaker);
+          opts.onSpeaker?.(seg.name);
         },
         onDone: () => {
           if (stopped) return;
@@ -149,6 +153,7 @@ export function speakScript(
         onError: (e) => {
           console.warn("[voice] sentence failed", e);
           if (!fallback) return say(i, true);
+          opts.onSpeaker?.(null);
           timer = setTimeout(() => say(i + 1, true), seg.pauseAfterMs);
         },
       });
@@ -163,6 +168,7 @@ export function speakScript(
     stop: () => {
       stopped = true;
       if (timer) clearTimeout(timer);
+      opts.onSpeaker?.(null);
       void Speech.stop();
     },
   };

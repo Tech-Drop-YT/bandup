@@ -326,7 +326,7 @@ export default function DrillScreen() {
             <Text style={[styles.h1, { textAlign: "left" }]}>{lesson.coach.concept}</Text>
           </Animated.View>
           <Animated.View entering={FadeInDown.delay(80)} style={styles.ruleRow}>
-            <Critter who="kilo" size={76} mood="happy" gesture="explain" talking={false} />
+            <Critter who="kilo" size={76} mood="happy" />
             <View style={styles.bubble}>
               <Text style={styles.bubbleText}>{t.explain}</Text>
             </View>

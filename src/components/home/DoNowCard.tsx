@@ -38,7 +38,7 @@ export function DoNowCard({ item }: { item: DoNow }) {
             <Text style={styles.title} numberOfLines={2}>
               {item.title}
             </Text>
-            <Text style={styles.reason} numberOfLines={2}>
+            <Text style={styles.reason} numberOfLines={4}>
               {item.reason}
             </Text>
           </View>

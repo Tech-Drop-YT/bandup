@@ -1,3 +1,4 @@
+import * as Speech from "expo-speech";
 import { Tap } from "@/components/Tap";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Animated, Easing, StyleSheet, Text, View } from "react-native";
@@ -50,6 +51,7 @@ export function useSpeakingRecorder() {
 
   const start = useCallback(async () => {
     setError(null);
+    await Speech.stop(); // Kilo stops reading the prompt before the mic opens.
     usingMic.current = false;
     try {
       const perm = await requestRecordingPermissionsAsync();

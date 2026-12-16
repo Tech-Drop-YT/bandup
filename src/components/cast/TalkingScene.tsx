@@ -31,9 +31,9 @@ const STAGE_H = 236;
  * moves their mouth and gestures, the other looks over and nods. Play once, no pause.
  */
 export function TalkingScene({ timeline, phase, speaker, progress, elapsedLabel, loading, aiVoice, onPlay }: Props) {
-  const shown = timeline.speakers.slice(0, 2);
-  const pair = shown.length === 2;
-  const size = pair ? 128 : 156;
+  const shown = timeline.speakers.slice(0, 3);
+  const pair = shown.length >= 2;
+  const size = shown.length >= 3 ? 100 : pair ? 128 : 156;
   const active = phase === "playing" ? speaker : null;
   const bubbleFor = phase === "playing" ? active : shown[0];
 
@@ -61,7 +61,7 @@ export function TalkingScene({ timeline, phase, speaker, progress, elapsedLabel,
             return (
               <View key={s} style={{ alignItems: "center" }}>
                 {bubbleFor === s ? (
-                  <Bubble key={`${s}-${phase}`} name={speakerLabel(s === "narrator" ? CAST[who].name : s)} talking={talking} phase={phase} flip={pair && i === 1} />
+                  <Bubble key={`${s}-${phase}`} name={speakerLabel(s === "narrator" ? CAST[who].name : s)} talking={talking} phase={phase} flip={pair && i === shown.length - 1} />
                 ) : (
                   <View style={{ height: 34 }} />
                 )}
@@ -72,8 +72,8 @@ export function TalkingScene({ timeline, phase, speaker, progress, elapsedLabel,
                   talking={talking}
                   gesture={phase === "done" ? "wave" : talking ? "explain" : "none"}
                   // Listeners look at whoever is talking; the two face each other a little.
-                  lookX={pair ? (i === 0 ? 0.8 : -0.8) : 0}
-                  tilt={other ? (i === 0 ? 3 : -3) : 0}
+                  lookX={pair ? lookToward(i, shown.indexOf(active ?? ""), shown.length) : 0}
+                  tilt={other ? lookToward(i, shown.indexOf(active ?? ""), shown.length) * 3 : 0}
                   enter
                 />
               </View>
@@ -91,7 +91,7 @@ export function TalkingScene({ timeline, phase, speaker, progress, elapsedLabel,
           style={[styles.play, phase !== "ready" && { backgroundColor: colors.chip }]}
         >
           {loading ? (
-            <ActivityIndicator color="#FFFFFF" />
+            <ActivityIndicator color={colors.white} />
           ) : phase === "ready" ? (
             <Svg width={22} height={22} viewBox="0 0 24 24">
               <Path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" fill="#FFFFFF" />
@@ -119,6 +119,12 @@ export function TalkingScene({ timeline, phase, speaker, progress, elapsedLabel,
       </View>
     </View>
   );
+}
+
+/** -1..1: which way character i looks, toward whoever talks (or toward the middle when nobody does). */
+function lookToward(i: number, talker: number, count: number): number {
+  const target = talker >= 0 && talker !== i ? talker : (count - 1) / 2;
+  return target === i ? 0 : target > i ? 0.8 : -0.8;
 }
 
 /** Speech bubble over the speaker: their name and moving sound bars while they talk. */

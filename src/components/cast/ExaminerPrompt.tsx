@@ -3,7 +3,7 @@ import { StyleSheet, Text, View } from "react-native";
 import * as Speech from "expo-speech";
 import Svg, { Path } from "react-native-svg";
 import { Tap } from "@/components/Tap";
-import { preloadVoices } from "@/lib/listeningVoice";
+import { preloadVoices, speakScript, type SpeechHandle } from "@/lib/listeningVoice";
 import { colors, fonts } from "@/theme/tokens";
 import { Critter } from "./Critter";
 import type { Mood } from "./cast";
@@ -26,21 +26,18 @@ export function ExaminerPrompt({ prompt, speak = true, listening = false, mood }
   const [talking, setTalking] = useState(false);
   const alive = useRef(true);
 
+  const speakRef = useRef(speak);
+  speakRef.current = speak;
+  const handle = useRef<SpeechHandle | null>(null);
+
+  // speakScript picks the best voice and falls back to the default one if that voice fails.
   const say = useCallback(async () => {
-    await Speech.stop();
-    const voices = await preloadVoices();
-    if (!alive.current) return;
-    const set = (v: boolean) => {
-      if (alive.current) setTalking(v);
-    };
-    Speech.speak(prompt, {
-      voice: voices.a,
-      language: voices.a ? undefined : "en-GB",
-      rate: 0.95,
-      onStart: () => set(true),
-      onDone: () => set(false),
-      onStopped: () => set(false),
-      onError: () => set(false),
+    handle.current?.stop();
+    await preloadVoices();
+    if (!alive.current || !speakRef.current) return;
+    handle.current = speakScript(prompt, {
+      onSpeaker: (name) => alive.current && setTalking(name != null),
+      onDone: () => alive.current && setTalking(false),
     });
   }, [prompt]);
 
@@ -54,6 +51,7 @@ export function ExaminerPrompt({ prompt, speak = true, listening = false, mood }
       return () => clearTimeout(t);
     }
     if (!speak) {
+      handle.current?.stop();
       void Speech.stop();
       setTalking(false);
     }
@@ -62,6 +60,7 @@ export function ExaminerPrompt({ prompt, speak = true, listening = false, mood }
   useEffect(
     () => () => {
       alive.current = false;
+      handle.current?.stop();
       void Speech.stop();
     },
     [],

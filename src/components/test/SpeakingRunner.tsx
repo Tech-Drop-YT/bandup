@@ -5,6 +5,7 @@ import Svg, { Rect } from "react-native-svg";
 import { Button } from "@/components/Button";
 import { ExamTextInput } from "@/components/ExamTextInput";
 import { Tap } from "@/components/Tap";
+import * as Speech from "expo-speech";
 import { ExaminerPrompt } from "@/components/cast/ExaminerPrompt";
 import { MicIcon } from "@/components/diagnostic/bandCheckIcons";
 import { part3ForTopic, type FullTest } from "@/content/practiceTests";
@@ -195,6 +196,7 @@ export function SpeakingRunner({ test, mode = "practice", credits, onSubmit, onE
 
   const startTalk = useCallback(async () => {
     setStep({ stage: "talk" });
+    await Speech.stop();
     await rec.start();
     setHasAnswer(true);
   }, [rec]);
@@ -206,6 +208,8 @@ export function SpeakingRunner({ test, mode = "practice", credits, onSubmit, onE
     if (rec.recording) {
       await next();
     } else {
+      // Kilo stops talking before the mic opens, so the question never ends up in the answer.
+      await Speech.stop();
       await rec.start();
       setHasAnswer(true);
     }

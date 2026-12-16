@@ -27,6 +27,7 @@ import { StreakToast } from "@/components/home/StreakToast";
 import { overallBand } from "@/lib/scoring";
 import { colors, fonts } from "@/theme/tokens";
 
+const MODULE_KEYS: Module[] = ["listening", "reading", "writing", "speaking"];
 const MODULE_LABEL: Record<Module, string> = { listening: "Listening", reading: "Reading", writing: "Writing", speaking: "Speaking" };
 const SKILL_BADGES: { module: Module; color: string }[] = [
   { module: "listening", color: "#2F6BFF" },
@@ -63,7 +64,7 @@ const NODE = 88;
 const LEFT_X = 117;
 const RIGHT_X = 268;
 
-/** Home: header pills, Today's Focus banner and the winding learning path. */
+/** Home: greeting, exam countdown, "Do this now" and the winding learning path. */
 export default function HomeTab() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -85,8 +86,9 @@ export default function HomeTab() {
   // Saved on the account (survives logout/login), or just taken on this phone.
   const diagnostic = (profile?.diagnostic_scores as Partial<Record<Module, number>> | null | undefined) ?? localScores ?? null;
   const firstName = (profile?.full_name ?? (user?.user_metadata?.full_name as string | undefined) ?? "").trim().split(/\s+/)[0] ?? "";
-  const diagBands = diagnostic ? Object.values(diagnostic).filter((v): v is number => typeof v === "number" && v > 0) : [];
-  const startBand = diagBands.length ? overallBand(diagBands) : null;
+  // Same as the Band Check result: the four skills, a skipped one counting as 0.
+  const diagBands = diagnostic ? MODULE_KEYS.map((m) => Number(diagnostic[m] ?? 0)) : [];
+  const startBand = diagBands.some((b) => b > 0) ? overallBand(diagBands) : null;
   // Done when it's saved on the account, taken on this phone, or the student already has any test attempts.
   const checkDoneEarly = localScores != null || profile?.diagnostic_completed_at != null || attempts.length > 0;
   // Today's personalised plan: saved in daily_roadmap (or on the phone), generated once per day.
@@ -187,7 +189,7 @@ export default function HomeTab() {
         </View>
       </View>
 
-      {!hydrating ? <StreakToast streak={streak} top={insets.top + 6} /> : null}
+      {!hydrating && user ? <StreakToast streak={streak} top={insets.top + 6} userId={user.id} /> : null}
       <ScrollView
         ref={scrollRef}
         contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE }}
@@ -382,7 +384,8 @@ function greeting(now = new Date()): string {
   return h < 5 ? "Up late" : h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
 }
 
-const MODULE_TINT: Record<Module, string> = { listening: "#2F6BFF", reading: "#12B886", writing: "#FF8A00", speaking: "#7C5CFF" };
+/** Darker than the skill badges so a white icon keeps 3:1 contrast. */
+const MODULE_TINT: Record<Module, string> = { listening: "#2F6BFF", reading: "#0B8A5E", writing: "#C2610A", speaking: "#7C5CFF" };
 
 /** The single next step on today's path, and why it was picked. */
 function buildDoNow(nodes: PathNode[], weaknesses: Weakness[], streak: number, showPath: () => void): DoNow {
@@ -579,13 +582,6 @@ const styles = StyleSheet.create({
   avatarFallback: { backgroundColor: colors.primaryTint, alignItems: "center", justifyContent: "center" },
   avatarInitial: { fontFamily: fonts.heading, color: colors.primary },
 
-  bannerLip: { marginHorizontal: 20, marginTop: 8, marginBottom: 6, borderRadius: 20, backgroundColor: colors.primaryShadow, paddingBottom: 4 },
-  banner: { flexDirection: "row", alignItems: "stretch", borderRadius: 20, backgroundColor: colors.primary, overflow: "hidden" },
-  bannerText: { flex: 1, paddingVertical: 16, paddingLeft: 18, paddingRight: 12, gap: 4 },
-  bannerLabel: { fontFamily: fonts.heading, fontSize: 12, lineHeight: 16, letterSpacing: 0.8, color: "rgba(255,255,255,0.8)" },
-  bannerTitle: { fontFamily: fonts.heading, fontSize: 20, lineHeight: 26, color: "#FFFFFF" },
-  bannerRule: { width: 1, backgroundColor: "rgba(255,255,255,0.25)" },
-  bannerButton: { width: 72, flex: 1, alignItems: "center", justifyContent: "center" },
 
   divider: { position: "absolute", left: 20, right: 20, flexDirection: "row", alignItems: "center", height: 20 },
   rule: { flex: 1, height: 1, backgroundColor: colors.track },

@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
-import { Platform, StyleSheet, Text, View } from "react-native";
+import { AppState, Platform, StyleSheet, Text, View } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import Animated, { FadeIn, FadeOut, FadeOutUp } from "react-native-reanimated";
 import { Tap } from "@/components/Tap";
 import { Critter } from "@/components/cast/Critter";
 import type { Mood } from "@/components/cast/cast";
-import { pickExamDate, saveExamDate } from "@/lib/examDate";
-import { useCountdownStore } from "@/store/useCountdownStore";
+import { oneYearFromToday, pickExamDate, saveExamDate } from "@/lib/examDate";
+import { useCountdownHydrated, useCountdownStore } from "@/store/useCountdownStore";
+import { todayKey } from "@/store/useRoadmapStore";
 import { fromIsoDate, isoDaysFromToday, toIsoDate } from "@/store/useOnboardingStore";
 import { colors, fonts } from "@/theme/tokens";
 
@@ -45,6 +46,15 @@ function urgency(days: number): { line: string; mood: Mood; tone: string } {
  */
 export function ExamCountdownCard({ examDate, target, startBand, nowBand }: Props) {
   const [iosPicker, setIosPicker] = useState(false);
+  const hydrated = useCountdownHydrated();
+  // A new calendar day while the app was in the background: remount so the number ticks down.
+  const [day, setDay] = useState(todayKey());
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (s) => {
+      if (s === "active") setDay(todayKey());
+    });
+    return () => sub.remove();
+  }, []);
   const openPicker = () => {
     if (!pickExamDate(examDate)) setIosPicker((v) => !v);
   };
@@ -52,16 +62,17 @@ export function ExamCountdownCard({ examDate, target, startBand, nowBand }: Prop
   return (
     <View style={styles.lip}>
       <LinearGradient colors={[colors.primary, colors.primaryDark]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.card}>
-        {examDate ? <Countdown key={examDate} examDate={examDate} onEdit={openPicker} /> : <NoDate onSet={openPicker} />}
+        {examDate ? hydrated ? <Countdown key={`${examDate}:${day}`} examDate={examDate} onEdit={openPicker} /> : <View style={{ height: 120 }} /> : <NoDate onSet={openPicker} />}
         <BandJourney target={target} startBand={startBand} nowBand={nowBand} />
       </LinearGradient>
-      {iosPicker && Platform.OS !== "android" ? (
+      {iosPicker && Platform.OS === "ios" ? (
         <View style={styles.iosPicker}>
           <DateTimePicker
             value={fromIsoDate(examDate ?? isoDaysFromToday(60))}
             mode="date"
             display="inline"
             minimumDate={new Date()}
+            maximumDate={oneYearFromToday()}
             accentColor={colors.primary}
             onValueChange={(_e, d) => {
               setIosPicker(false);
@@ -127,8 +138,10 @@ function Countdown({ examDate, onEdit }: { examDate: string; onEdit: () => void 
     <View style={styles.topRow}>
       <View style={{ flex: 1 }}>
         <Text style={styles.kicker}>EXAM COUNTDOWN</Text>
-        <View style={styles.numberRow} accessible accessibilityLabel={`${shownDays} days until your exam on ${date}`}>
-          <Text style={styles.number}>{display}</Text>
+        <View style={styles.numberRow}>
+          <Text style={styles.number} accessibilityLabel={`${shownDays} days until your exam on ${date}`}>
+            {display}
+          </Text>
           <View style={{ paddingBottom: 9 }}>
             <Text style={styles.unit}>{display === 1 ? "day left" : "days left"}</Text>
             <Tap onPress={onEdit} accessibilityRole="button" accessibilityLabel="Change exam date" hitSlop={8}>

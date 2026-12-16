@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -6,9 +7,9 @@ type CountdownState = {
   /** "<examDate>" -> days left the last time Home showed it (drives the daily tick-down). */
   lastSeen: Record<string, number>;
   setSeen: (examDate: string, days: number) => void;
-  /** Streak the last time Home celebrated it. */
-  lastStreak: number;
-  setLastStreak: (n: number) => void;
+  /** userId -> streak the last time Home celebrated it. */
+  lastStreak: Record<string, number>;
+  setLastStreak: (userId: string, n: number) => void;
 };
 
 export const useCountdownStore = create<CountdownState>()(
@@ -16,9 +17,21 @@ export const useCountdownStore = create<CountdownState>()(
     (set) => ({
       lastSeen: {},
       setSeen: (examDate, days) => set({ lastSeen: { [examDate]: days } }),
-      lastStreak: 0,
-      setLastStreak: (lastStreak) => set({ lastStreak }),
+      lastStreak: {},
+      setLastStreak: (userId, n) => set((s) => ({ lastStreak: { ...s.lastStreak, [userId]: n } })),
     }),
-    { name: "bandup-countdown", storage: createJSONStorage(() => AsyncStorage) },
+    { name: "bandup-countdown", version: 1, migrate: () => ({ lastSeen: {}, lastStreak: {} }), storage: createJSONStorage(() => AsyncStorage) },
   ),
 );
+
+/** True once the saved values have been read from the phone (so the daily tick compares with the real last value). */
+export function useCountdownHydrated(): boolean {
+  const [done, setDone] = useState(() => useCountdownStore.persist.hasHydrated());
+  useEffect(() => {
+    if (done) return;
+    const unsub = useCountdownStore.persist.onFinishHydration(() => setDone(true));
+    if (useCountdownStore.persist.hasHydrated()) setDone(true);
+    return unsub;
+  }, [done]);
+  return done;
+}

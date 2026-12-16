@@ -3,26 +3,31 @@ import { StyleSheet, Text, View } from "react-native";
 import Animated, { FadeOutUp, SlideInUp } from "react-native-reanimated";
 import { Tap } from "@/components/Tap";
 import { Critter } from "@/components/cast/Critter";
-import { useCountdownStore } from "@/store/useCountdownStore";
+import { useCountdownHydrated, useCountdownStore } from "@/store/useCountdownStore";
 import { colors, fonts } from "@/theme/tokens";
 
 const MILESTONES = [3, 7, 14, 21, 30, 50, 100];
 
 /** Kilo pops in to celebrate when the streak goes up since the last visit. */
-export function StreakToast({ streak, top }: { streak: number; top: number }) {
-  const last = useCountdownStore((s) => s.lastStreak);
+export function StreakToast({ streak, top, userId }: { streak: number; top: number; userId: string }) {
+  const hydrated = useCountdownHydrated();
+  const last = useCountdownStore((s) => s.lastStreak[userId] ?? 0);
   const setLast = useCountdownStore((s) => s.setLastStreak);
   const [show, setShow] = useState(false);
 
   useEffect(() => {
+    if (!hydrated) return;
     if (streak > last && streak > 0) {
       setShow(true);
-      setLast(streak);
-      const t = setTimeout(() => setShow(false), 4200);
-      return () => clearTimeout(t);
-    }
-    if (streak < last) setLast(streak);
-  }, [streak, last, setLast]);
+      setLast(userId, streak);
+    } else if (streak < last) setLast(userId, streak);
+  }, [hydrated, streak, last, setLast, userId]);
+
+  useEffect(() => {
+    if (!show) return;
+    const t = setTimeout(() => setShow(false), 4200);
+    return () => clearTimeout(t);
+  }, [show]);
 
   if (!show) return null;
   const milestone = MILESTONES.includes(streak);

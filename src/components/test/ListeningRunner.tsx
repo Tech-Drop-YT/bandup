@@ -43,7 +43,7 @@ function useSinglePlay(test: FullTest) {
   const [source, setSource] = useState<Source>(human || asset != null ? "file" : test.transcript ? "speech" : "timer");
   const [simElapsed, setSimElapsed] = useState(0);
   /** Phone-voice mode: which speaker is reading right now (null between sentences). */
-  const [ttsSpeaker, setTtsSpeaker] = useState<number | null>(null);
+  const [ttsSpeaker, setTtsSpeaker] = useState<string | null>(null);
   const startedAt = useRef(0);
   const tick = useRef<ReturnType<typeof setInterval> | null>(null);
   const watchdog = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -196,9 +196,7 @@ export function ListeningRunner({ test, answerSeconds, mode = "practice", onSubm
     audio.phase !== "playing"
       ? null
       : audio.mode === "speech"
-        ? audio.ttsSpeaker == null
-          ? null
-          : (timeline.speakers[audio.ttsSpeaker] ?? timeline.speakers[0] ?? null)
+        ? audio.ttsSpeaker
         : (speakerAt(timeline, audio.progress) ?? (timeline.speakers.length === 1 ? timeline.speakers[0] : null));
 
   return (

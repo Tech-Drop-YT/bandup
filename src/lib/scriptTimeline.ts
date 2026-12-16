@@ -6,11 +6,11 @@
  */
 import data from "@/content/listening/scripts.json";
 import type { CastId } from "@/components/cast/cast";
+import { SPEAKER_LABEL } from "@/lib/listeningVoice";
 
 type ScriptEntry = { script: string; voices?: Record<string, string> };
 const TESTS = data.tests as Record<string, ScriptEntry>;
 
-const LABEL = /^\s*([A-Z][A-Za-z.' ]{0,24}|Speaker [A-Z0-9]|Man|Woman|Narrator)\s*:\s*/;
 
 export type Turn = { speaker: string; text: string; start: number; end: number };
 export type Timeline = { speakers: string[]; turns: Turn[]; cast: Record<string, CastId> };
@@ -38,35 +38,44 @@ function genderOfVoice(voice: string | undefined): "f" | "m" | null {
 
 /** A narrator who introduces themselves ("My name is Clara", "I'm Helen Marsh"). */
 function introducedName(script: string): string | null {
-  const m = script.match(/\b(?:my name is|I'm|I am)\s+([A-Z][a-z]+)/);
+  const m = script.match(/\b(?:[Mm]y name is|I'm|I am)\s+([A-Z][a-z]+)/);
   return m ? m[1] : null;
 }
 
 export function buildTimeline(testId: string, script: string): Timeline {
   const entry = TESTS[testId];
   const turns: { speaker: string; text: string }[] = [];
+  // Unlabelled lines continue the last speaker (as the phone voice reads them); before any label it's the narrator.
+  let current = "narrator";
   for (const raw of script.split(/\n+/)) {
     const line = raw.trim();
     if (!line) continue;
-    const m = line.match(LABEL);
-    const speaker = m ? m[1].trim().toLowerCase() : "narrator";
+    const m = line.match(SPEAKER_LABEL);
+    if (m) current = m[1].trim().toLowerCase();
+    const speaker = current;
     const text = m ? line.slice(m[0].length) : line;
     const last = turns[turns.length - 1];
     if (last && last.speaker === speaker) last.text += ` ${text}`;
     else turns.push({ speaker, text });
   }
-  const speakers = [...new Set(turns.map((t) => t.speaker))];
+  const found = [...new Set(turns.map((t) => t.speaker))];
+  // No script (audio-only test): one narrator still stands on the stage.
+  const speakers = found.length ? found : ["narrator"];
 
-  // Cast: the recording's voice decides first, then the name, then alternate Mira / Theo.
+  // Cast: speakers whose voice or name tells us who they are pick first, the rest fill in.
   const cast: Record<string, CastId> = {};
   const used = new Set<CastId>();
-  for (const s of speakers) {
-    const g = genderOfVoice(entry?.voices?.[s]) ?? genderOfName(s === "narrator" ? (introducedName(script) ?? "") : s);
-    let pick: CastId = g === "m" ? "theo" : g === "f" ? "mira" : used.has("mira") ? "theo" : "mira";
-    if (used.has(pick)) pick = (["mira", "theo", "kilo"] as CastId[]).find((c) => !used.has(c)) ?? pick;
+  const gender = (s: string) => genderOfVoice(entry?.voices?.[s]) ?? genderOfName(s === "narrator" ? (introducedName(script) ?? "") : s);
+  const take = (s: string, wanted: CastId | null) => {
+    const pick = wanted && !used.has(wanted) ? wanted : ((["mira", "theo", "kilo"] as CastId[]).find((c) => !used.has(c)) ?? "kilo");
     used.add(pick);
     cast[s] = pick;
+  };
+  for (const s of speakers) {
+    const g = gender(s);
+    if (g) take(s, g === "m" ? "theo" : "mira");
   }
+  for (const s of speakers) if (!cast[s]) take(s, null);
 
   // Time slices by length; a speaker change costs about half a second of silence.
   const GAP = 12;
