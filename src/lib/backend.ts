@@ -28,6 +28,7 @@ export const AI_TIMEOUTS = {
   part3: 45_000,
   writing: 95_000,
   drillsGenerate: 30_000,
+  coach: 32_000,
   checkSpeech: 28_000,
 } as const;
 
@@ -182,6 +183,31 @@ export function generateDrills(input: {
   count?: number;
 }): Promise<{ rule: string; pairs: DrillPair[]; questions: DrillQuestion[] }> {
   return call("drills", { action: "generate", ...input }, AI_TIMEOUTS.drillsGenerate);
+}
+
+export type CoachResponse = {
+  concept: string;
+  category: import("@/lib/drills/types").CoachCategory | null;
+  teach: import("@/lib/drills/types").CoachTeach | null;
+  reteach: import("@/lib/drills/types").CoachTeach | null;
+  items: import("@/lib/drills/types").CoachItem[];
+};
+
+/**
+ * Coach lesson: a short lesson on the rule behind the student's mistakes, a second way to
+ * explain it, and fresh practice items in new scenarios. `avoid` lists sentences already seen.
+ */
+export function coachLesson(input: {
+  module: "listening" | "reading" | "writing" | "speaking";
+  skill_tag?: string | null;
+  concept_hint?: string;
+  examples: { original_text: string; corrected_text: string; explanation?: string | null }[];
+  pronunciation_words?: { word: string; phonetic_tip: string }[];
+  avoid?: string[];
+  count?: number;
+  items_only?: boolean;
+}): Promise<CoachResponse> {
+  return call("drills", { action: "coach", ...input }, AI_TIMEOUTS.coach);
 }
 
 export type SpeechCheck = { transcript: string; score: number; matched: number; total: number; missed: string[]; tip: string };

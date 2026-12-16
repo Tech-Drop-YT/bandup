@@ -2,7 +2,7 @@
  * Fix-it drill exercise views. Each is controlled: the lesson screen owns the answer state,
  * and `checked` locks the view and colours right and wrong choices.
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from "react-native";
 import { File } from "expo-file-system";
 import { RecordingPresets, requestRecordingPermissionsAsync, setAudioModeAsync, useAudioRecorder } from "expo-audio";
@@ -12,7 +12,7 @@ import { Tap } from "@/components/Tap";
 import { resetPlaybackRouting } from "@/lib/audioMode";
 import { BackendError, checkSpeech, type SpeechCheck } from "@/lib/backend";
 import { speakScript, type SpeechHandle } from "@/lib/listeningVoice";
-import type { BuildExercise, ChooseExercise, GapExercise, SayExercise, TapFixExercise } from "@/lib/drills/types";
+import type { BuildExercise, ChooseExercise, GapExercise, ListenExercise, MatchExercise, SayExercise, TapFixExercise } from "@/lib/drills/types";
 import { colors, fonts, radius } from "@/theme/tokens";
 
 type Mark = "idle" | "selected" | "right" | "wrong";
@@ -185,6 +185,89 @@ export function BuildView({ ex, bank, value, onChange, checked, correct }: { ex:
 }
 
 // ---------------------------------------------------------------------------
+// Match pairs (synonyms, collocations)
+// ---------------------------------------------------------------------------
+export type MatchValue = { matched: number[]; left: number | null; right: number | null; misses: number; flash: [number, number] | null };
+export const EMPTY_MATCH: MatchValue = { matched: [], left: null, right: null, misses: 0, flash: null };
+
+/** Right-column order for a match exercise (stable per exercise). */
+function rightOrder(n: number, seed: string): number[] {
+  const idx = Array.from({ length: n }, (_, i) => i);
+  let h = 0;
+  for (const ch of seed) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  for (let i = n - 1; i > 0; i--) {
+    h = (h * 1103515245 + 12345) >>> 0;
+    const j = h % (i + 1);
+    [idx[i], idx[j]] = [idx[j], idx[i]];
+  }
+  // Never leave every pair straight across.
+  if (n > 1 && idx.every((v, i) => v === i)) idx.push(idx.shift()!);
+  return idx;
+}
+
+export function MatchView({ ex, value, onChange, checked }: { ex: MatchExercise; value: MatchValue; onChange: (v: MatchValue) => void; checked: boolean }) {
+  const order = useMemo(() => rightOrder(ex.pairs.length, ex.id), [ex.id, ex.pairs.length]);
+  useEffect(() => {
+    if (!value.flash) return;
+    const t = setTimeout(() => onChange({ ...value, flash: null }), 650);
+    return () => clearTimeout(t);
+  }, [value, onChange]);
+
+  const tryPair = (left: number | null, right: number | null) => {
+    if (left == null || right == null) return onChange({ ...value, left, right, flash: null });
+    if (left === right) return onChange({ ...value, matched: [...value.matched, left], left: null, right: null, flash: null });
+    onChange({ ...value, left: null, right: null, misses: value.misses + 1, flash: [left, right] });
+  };
+
+  const markFor = (side: 0 | 1, i: number): Mark => {
+    if (value.matched.includes(i)) return "right";
+    if (value.flash && value.flash[side] === i) return "wrong";
+    if ((side === 0 ? value.left : value.right) === i) return "selected";
+    return "idle";
+  };
+
+  return (
+    <View style={{ gap: 12 }}>
+      <View style={{ flexDirection: "row", gap: 10 }}>
+        <View style={{ flex: 1, gap: 10 }}>
+          {ex.pairs.map((p, i) => (
+            <Tile key={`l-${i}`} label={p[0]} wide mark={markFor(0, i)} disabled={checked || value.matched.includes(i)} onPress={() => tryPair(i, value.right)} />
+          ))}
+        </View>
+        <View style={{ flex: 1, gap: 10 }}>
+          {order.map((i) => (
+            <Tile key={`r-${i}`} label={ex.pairs[i][1]} wide mark={markFor(1, i)} disabled={checked || value.matched.includes(i)} onPress={() => tryPair(value.left, i)} />
+          ))}
+        </View>
+      </View>
+      <Text style={styles.hint}>{value.matched.length === ex.pairs.length ? "All matched!" : "Tap one on the left, then its partner on the right."}</Text>
+    </View>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Listen and pick
+// ---------------------------------------------------------------------------
+export function ListenView({ ex, value, onChange, checked }: { ex: ListenExercise; value: number | null; onChange: (i: number) => void; checked: boolean }) {
+  return (
+    <View style={{ gap: 18 }}>
+      <View style={[styles.questionCard, { alignItems: "center", gap: 12 }]}>
+        <HearButton text={ex.audio} size={76} />
+        <Text style={styles.hint}>{checked ? `"${ex.audio}"` : "Tap to listen. Tap again to replay."}</Text>
+      </View>
+      {ex.question ? <Text style={styles.label}>{ex.question}</Text> : null}
+      <View style={{ gap: 10 }}>
+        {ex.options.map((o, i) => {
+          let mark: Mark = value === i ? "selected" : "idle";
+          if (checked) mark = i === ex.answer ? "right" : value === i ? "wrong" : "idle";
+          return <Tile key={`${i}-${o}`} label={o} mark={mark} wide disabled={checked} onPress={() => onChange(i)} />;
+        })}
+      </View>
+    </View>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Say it again
 // ---------------------------------------------------------------------------
 export type SayValue =
@@ -290,6 +373,12 @@ export function SayView({ ex, value, onChange, checked }: { ex: SayExercise; val
         <HearButton text={ex.sentence} />
         <Text style={[styles.sentence, { flex: 1 }]}>{ex.sentence}</Text>
       </View>
+      {ex.tip ? (
+        <View style={styles.tipBox}>
+          <Text style={styles.tipLabel}>HOW TO SAY IT</Text>
+          <Text style={styles.tipText}>{ex.tip}</Text>
+        </View>
+      ) : null}
 
       {value.stage === "scored" ? <ScoreCard result={value.result} /> : null}
       {value.stage === "self" ? (
@@ -368,4 +457,7 @@ const styles = StyleSheet.create({
   selfBox: { gap: 10, padding: 16, borderRadius: radius.card, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignItems: "center" },
   scoreCard: { flexDirection: "row", alignItems: "center", gap: 14, padding: 16, borderRadius: radius.card, borderWidth: 2 },
   scoreNum: { fontFamily: fonts.brand, fontSize: 30 },
+  tipBox: { backgroundColor: colors.primaryTint, borderRadius: radius.md, padding: 14, gap: 4 },
+  tipLabel: { fontFamily: fonts.heading, fontSize: 11, letterSpacing: 0.8, color: colors.primary },
+  tipText: { fontFamily: fonts.bodyMedium, fontSize: 15, lineHeight: 21, color: colors.ink },
 });
