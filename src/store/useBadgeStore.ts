@@ -43,7 +43,7 @@ export const useBadgeStore = create<BadgeState>()(
     {
       name: "bandup-badges",
       version: 1,
-      storage: createJSONStorage(() => AsyncStorage), onRehydrateStorage: gate.onRehydrateStorage,
+      storage: gate.guard(createJSONStorage(() => AsyncStorage)), onRehydrateStorage: gate.onRehydrateStorage,
     },
   ),
 );

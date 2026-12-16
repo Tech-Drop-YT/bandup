@@ -22,7 +22,7 @@ export const useCountdownStore = create<CountdownState>()(
       lastStreak: {},
       setLastStreak: (userId, n) => set((s) => ({ lastStreak: { ...s.lastStreak, [userId]: n } })),
     }),
-    { name: "bandup-countdown", version: 1, migrate: () => ({ lastSeen: {}, lastStreak: {} }), storage: createJSONStorage(() => AsyncStorage), onRehydrateStorage: gate.onRehydrateStorage },
+    { name: "bandup-countdown", version: 1, migrate: () => ({ lastSeen: {}, lastStreak: {} }), storage: gate.guard(createJSONStorage(() => AsyncStorage)), onRehydrateStorage: gate.onRehydrateStorage },
   ),
 );
 
