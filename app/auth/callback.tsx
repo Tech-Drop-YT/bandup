@@ -40,11 +40,13 @@ export default function AuthCallbackRoute() {
       };
       try {
         // Never spin forever: a stuck network call gives up after 20 s and falls through below.
-        const session = await Promise.race([
-          completeOAuth(merged),
+        await Promise.race([
+          (async () => {
+            const session = await completeOAuth(merged);
+            if (session) await useAuthStore.getState().syncSession(session);
+          })(),
           new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timed out")), 20000)),
         ]);
-        if (session) await useAuthStore.getState().syncSession(session);
       } catch (err) {
         console.warn("[auth] callback sign-in failed", (err as Error).message);
       }

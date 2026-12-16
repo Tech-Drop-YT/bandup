@@ -21,6 +21,9 @@ begin
     if new.speaking_credits < 100 then
       new.speaking_credits := 999;
     end if;
+  elsif tg_op = 'UPDATE' and old.plan_comp and new.plan_status = 'expired' then
+    -- Un-comped back to expired: drop the comp credit allowance too.
+    new.speaking_credits := 0;
   end if;
   return new;
 end;

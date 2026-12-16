@@ -31,9 +31,13 @@ if (!env.REACT_NATIVE_PACKAGER_HOSTNAME) {
   const ip = lanIPv4();
   if (ip) env.REACT_NATIVE_PACKAGER_HOSTNAME = `${ip.replace(/\./g, "-")}.nip.io`;
 }
+const args = process.argv.slice(2);
+const portFlag = args.findIndex((a) => a === "--port" || a === "-p" || a.startsWith("--port="));
+const port = portFlag === -1 ? "8081" : args[portFlag].includes("=") ? args[portFlag].split("=")[1] : args[portFlag + 1];
 if (env.REACT_NATIVE_PACKAGER_HOSTNAME) {
-  console.log(`\nExpo Go address: exp://${env.REACT_NATIVE_PACKAGER_HOSTNAME}:8081 (Google sign-in works on this one)\n`);
+  console.log(`\nExpo Go address: exp://${env.REACT_NATIVE_PACKAGER_HOSTNAME}:${port} (Google sign-in works on this one)\n`);
 }
 
-const child = spawn("npx", ["expo", "start", ...process.argv.slice(2)], { stdio: "inherit", env, shell: process.platform === "win32" });
-child.on("exit", (code) => process.exit(code ?? 0));
+const child = spawn("npx", ["expo", "start", ...args], { stdio: "inherit", env, shell: process.platform === "win32" });
+// A signal (Ctrl+C, kill) leaves code null: report failure, not success.
+child.on("exit", (code, signal) => process.exit(code ?? (signal ? 1 : 0)));

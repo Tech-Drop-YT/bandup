@@ -46,8 +46,8 @@
   },
   "scripts": {
     "start": "node scripts/start-expo.mjs",
-    "android": "expo start --android",
-    "ios": "expo start --ios",
+    "android": "node scripts/start-expo.mjs --android",
+    "ios": "node scripts/start-expo.mjs --ios",
     "web": "expo start --web",
     "typecheck": "tsc --noEmit"
   },

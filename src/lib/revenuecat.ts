@@ -125,7 +125,9 @@ function fromProfile(profile: Profile | null): Pick<EntitlementState, "status" |
 function applyCustomerInfo(info: CustomerInfo) {
   const fromStore = fromCustomerInfo(info);
   if (fromStore.status === "expired") {
-    const server = fromProfile(useAuthStore.getState().profile);
+    // Only trust a profile that belongs to the signed-in user (not one left over from an account switch).
+    const { user, profile } = useAuthStore.getState();
+    const server = fromProfile(profile && profile.id === user?.id ? profile : null);
     if (server.status !== "expired") {
       useEntitlementStore.setState({ ...server, source: "supabase", ready: true });
       return;

@@ -62,7 +62,7 @@ export function completeOAuth(params: AuthCallbackParams): Promise<Session | nul
   if (!key) return Promise.resolve(null);
   const existing = exchanges.get(key);
   if (existing) return existing;
-  const task = (async () => {
+  const work = (async () => {
     const sb = requireSupabase();
     if (params.code) {
       const { data, error } = await sb.auth.exchangeCodeForSession(params.code);
@@ -74,6 +74,11 @@ export function completeOAuth(params: AuthCallbackParams): Promise<Session | nul
     if (error) throw error;
     return data.session;
   })();
+  // A stalled request gives up after 20 s and is evicted below, so a retry starts fresh.
+  const task = Promise.race([
+    work,
+    new Promise<never>((_, reject) => setTimeout(() => reject(new Error("Google sign-in timed out. Please try again.")), 20000)),
+  ]);
   exchanges.set(key, task);
   task.catch(() => exchanges.delete(key));
   return task;
