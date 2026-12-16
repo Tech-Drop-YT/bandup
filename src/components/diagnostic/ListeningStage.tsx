@@ -1,18 +1,16 @@
-import { useEffect, useRef, useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { StyleSheet, Text, View } from "react-native";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import { LISTENING } from "@/content/diagnostic";
 import { useDiagnosticStore } from "@/store/useDiagnosticStore";
 import { resetPlaybackRouting } from "@/lib/audioMode";
 import { cacheRecording, humanRecordingFor } from "@/lib/listeningAudioCache";
 import { estimateSeconds, preloadVoices, speakScript, type SpeechHandle } from "@/lib/listeningVoice";
-import { CoverImage } from "@/components/CoverImage";
+import { TalkingScene } from "@/components/cast/TalkingScene";
+import { buildTimeline } from "@/lib/scriptTimeline";
 import { colors, fonts } from "@/theme/tokens";
-import { HeadphonesIcon, LockIcon, OnceInfoIcon, PlayIcon } from "./bandCheckIcons";
+import { LockIcon } from "./bandCheckIcons";
 import { QuestionBlock } from "./QuestionBlock";
-
-const bg = require("../../../assets/images/diagnostic-listening-bg.jpg");
 
 /**
  * Plays the tour exactly once: no pause, no seek, no replay. With no bundled
@@ -33,6 +31,7 @@ function useSinglePlay() {
   const player = useAudioPlayer(human ? { uri: human } : (LISTENING.audio ?? undefined));
   const status = useAudioPlayerStatus(player);
   const [simulatedElapsed, setSimulatedElapsed] = useState(0);
+  const [ttsTalking, setTtsTalking] = useState(false);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const hasAudio = human != null || LISTENING.audio != null;
@@ -72,7 +71,7 @@ function useSinglePlay() {
       setSimulatedElapsed(speechSeconds);
       finishListening();
     };
-    speech.current = speakScript(LISTENING.transcript, { onDone: stopAll });
+    speech.current = speakScript(LISTENING.transcript, { onDone: stopAll, onSpeaker: (sp) => setTtsTalking(sp != null) });
     timer.current = setInterval(() => {
       const secs = (Date.now() - t0) / 1000;
       // Safety net if the speech engine never reports "done".
@@ -83,54 +82,29 @@ function useSinglePlay() {
     }, 250);
   };
 
-  return { started, finished, play, progress: Math.min(1, elapsed / total) };
+  return { started, finished, play, progress: Math.min(1, elapsed / total), elapsed, total, aiVoice: !hasAudio, ttsTalking };
 }
 
 export function ListeningStage() {
   const questionIndex = useDiagnosticStore((s) => s.questionIndex);
   const answers = useDiagnosticStore((s) => s.listeningAnswers);
   const answer = useDiagnosticStore((s) => s.answerListening);
-  const { started, finished, play, progress } = useSinglePlay();
+  const { started, finished, play, progress, elapsed, total, aiVoice, ttsTalking } = useSinglePlay();
+  const timeline = useMemo(() => buildTimeline("diagnostic-library", LISTENING.transcript), []);
   const q = LISTENING.questions[questionIndex];
 
   return (
     <>
-      <View style={styles.mediaShadow}>
-        <View style={styles.media}>
-          <CoverImage source={bg} />
-          <LinearGradient colors={["rgba(12,13,14,0)", "rgba(12,13,14,1)"]} locations={[0.45, 1]} style={StyleSheet.absoluteFill} />
-          <View style={styles.mediaTop}>
-            <View style={styles.oncePill}>
-              <OnceInfoIcon />
-              <Text style={styles.onceText}>Plays only once</Text>
-            </View>
-            <View style={styles.durationPill}>
-              <HeadphonesIcon />
-              <Text style={styles.durationText}>{LISTENING.durationLabel}</Text>
-            </View>
-          </View>
-          <View style={styles.player}>
-            <Pressable
-              onPress={() => void play()}
-              disabled={started}
-              accessibilityRole="button"
-              accessibilityLabel={started ? (finished ? "Audio finished" : "Audio playing") : "Play audio. It plays only once."}
-              style={styles.playBtn}
-            >
-              {started ? <Wave active={!finished} /> : <PlayIcon />}
-            </Pressable>
-            <View style={{ flex: 1, gap: 6 }}>
-              <Text style={styles.playerTitle}>{LISTENING.title}</Text>
-              <Text style={styles.playerSub}>{finished ? "Audio finished · answer the questions" : started ? "Playing…" : LISTENING.subtitle}</Text>
-              {started ? (
-                <View style={styles.playerTrack}>
-                  <View style={[styles.playerFill, { width: `${progress * 100}%` }]} />
-                </View>
-              ) : null}
-            </View>
-          </View>
-        </View>
-      </View>
+      <TalkingScene
+        timeline={timeline}
+        phase={!started ? "ready" : finished ? "done" : "playing"}
+        // One speaker: talking the whole time on a recording, sentence by sentence on the phone voice.
+        speaker={started && !finished && (!aiVoice || ttsTalking) ? (timeline.speakers[0] ?? null) : null}
+        progress={progress}
+        elapsedLabel={`${fmt(elapsed)} / ${fmt(total)}`}
+        aiVoice={aiVoice}
+        onPlay={() => void play()}
+      />
 
       {!started ? (
         <View style={styles.lockRow}>
@@ -155,18 +129,10 @@ export function ListeningStage() {
 }
 
 
-function Wave({ active }: { active: boolean }) {
-  return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 2.5, opacity: active ? 1 : 0.5 }}>
-      {[8, 14, 18, 12, 6].map((h, i) => (
-        <View key={i} style={{ width: 3, height: h, borderRadius: 1.5, backgroundColor: colors.primary }} />
-      ))}
-    </View>
-  );
+function fmt(sec: number): string {
+  const s = Math.max(0, Math.round(sec));
+  return `${Math.floor(s / 60)}:${`${s % 60}`.padStart(2, "0")}`;
 }
-
-
-
 
 /** Figma 1:417 audio card. */
 const styles = StyleSheet.create({

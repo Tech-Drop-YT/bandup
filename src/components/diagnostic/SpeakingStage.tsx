@@ -1,3 +1,4 @@
+import * as Speech from "expo-speech";
 import { Tap } from "@/components/Tap";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Animated, Easing, StyleSheet, Text, View } from "react-native";
@@ -7,7 +8,7 @@ import { SPEAKING } from "@/content/diagnostic";
 import { useDiagnosticStore } from "@/store/useDiagnosticStore";
 import { colors, fonts } from "@/theme/tokens";
 import { MicIcon, TimerIcon } from "./bandCheckIcons";
-import { KiloPrompt } from "./QuestionBlock";
+import { ExaminerPrompt } from "@/components/cast/ExaminerPrompt";
 
 function fmt(sec: number) {
   const s = Math.floor(sec);
@@ -50,6 +51,7 @@ export function useSpeakingRecorder() {
 
   const start = useCallback(async () => {
     setError(null);
+    await Speech.stop(); // Kilo stops reading the prompt before the mic opens.
     usingMic.current = false;
     try {
       const perm = await requestRecordingPermissionsAsync();
@@ -105,7 +107,7 @@ export function SpeakingStage({ controls }: { controls: ReturnType<typeof useSpe
 
   return (
     <>
-      <KiloPrompt prompt={SPEAKING.prompt} />
+      <ExaminerPrompt prompt={SPEAKING.prompt} speak={!recording} listening={recording} />
 
       <View style={styles.cue}>
         <View style={styles.cueTop}>

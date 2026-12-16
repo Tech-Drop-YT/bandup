@@ -14,6 +14,7 @@ Supabase Dashboard -> SQL Editor -> New query. Paste and run each file, in this 
 6. `migrations/20261213000100_vault_legacy_fix.sql` (lets Mistake Vault saves work on a table left over from the older app)
 7. `migrations/20261213000200_listening_audio.sql` (public `listening-audio` bucket for Listening MP3s)
 8. `migrations/20261213000300_fix_it_drills.sql` (Fix-it drills: `users.xp_total`, `drill_sessions`, `complete_drill_session()` for XP, streak, weak spots and Vault dates)
+9. `migrations/20261216000000_comp_pro_accounts.sql` (`users.plan_comp`: test accounts that stay on Pro for good)
 
 ### Human-voice Listening audio (Microsoft Azure Speech)
 
@@ -77,7 +78,11 @@ Plan columns (`plan_status`, `plan_expires_at`, `speaking_credits`, `streak_coun
 written by the app. To give a test account Pro by hand:
 
 ```sql
-update public.users set plan_status = 'pro', plan_expires_at = now() + interval '30 days', speaking_credits = 20
+-- Stays Pro for good (needs migration 20261216000000_comp_pro_accounts.sql):
+update public.users set plan_comp = true where email = 'you@example.com';
+
+-- Or Pro for 30 days (also clears a comp, which would otherwise keep it Pro for good):
+update public.users set plan_comp = false, plan_status = 'pro', plan_expires_at = now() + interval '30 days', speaking_credits = 20
 where email = 'you@example.com';
 ```
 

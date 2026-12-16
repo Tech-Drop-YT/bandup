@@ -7,6 +7,13 @@ import { SvgXml } from "react-native-svg";
 import { Button } from "@/components/Button";
 import { HOME_ICONS, PRACTICE_ICONS } from "@/components/tabs/tabIcons";
 import { deleteAccount } from "@/lib/backend";
+import { pickExamDate } from "@/lib/examDate";
+import { PlanEditSheet, type PlanField } from "@/components/profile/PlanEditSheet";
+import type { ReplanResult } from "@/lib/studyPlan";
+import { BadgeGrid } from "@/components/badges/BadgeGrid";
+import { useBadges } from "@/lib/useBadges";
+import { useDashboard } from "@/lib/dashboard";
+import { useDiagnosticStore } from "@/store/useDiagnosticStore";
 import { useProAccess } from "@/lib/revenuecat";
 import { PAYWALL_ENABLED } from "@/config/flags";
 import { useAuthStore } from "@/store/useAuthStore";
@@ -27,6 +34,10 @@ export default function ProfileTab() {
   const onboarding = useOnboardingStore();
   const { status } = useProAccess();
   const [busy, setBusy] = useState<"signout" | "delete" | null>(null);
+  const [editing, setEditing] = useState<PlanField | null>(null);
+  const [planNote, setPlanNote] = useState<string | null>(null);
+  const onPlanSaved = (r: ReplanResult) =>
+    setPlanNote(r === "now" ? "Saved. Today's plan on Home is rebuilt around it." : "Saved. You've already started today's plan, so the change starts tomorrow.");
 
   const name = profile?.full_name ?? (user?.user_metadata?.full_name as string | undefined) ?? "BandUp learner";
   const email = profile?.email ?? user?.email ?? "";
@@ -36,6 +47,12 @@ export default function ProfileTab() {
   const testType = (profile?.test_type ?? onboarding.module) === "general" ? "General Training" : "Academic";
   const streak = profile?.streak_count ?? 0;
   const credits = profile?.speaking_credits ?? 0;
+  const { attempts, mocks } = useDashboard();
+  const localScores = useDiagnosticStore((s) => s.scores);
+  const diagnosticDone = localScores != null || profile?.diagnostic_completed_at != null || attempts.some((a) => a.mode === "diagnostic");
+  // Read-only here (ready=false): Home records new badges so it can celebrate them.
+  const badges = useBadges(user?.id ?? null, { attempts, mocks, streak, diagnosticDone, target }, false);
+  const earnedCount = badges.rows.filter((r) => r.earned).length;
 
   const expires = profile?.plan_expires_at ? new Date(profile.plan_expires_at) : null;
   const daysLeft = expires ? Math.max(0, Math.ceil((expires.getTime() - Date.now()) / 86400000)) : null;
@@ -126,9 +143,20 @@ export default function ProfileTab() {
         <Text style={styles.section}>Study plan</Text>
         <Card padded={false}>
           <Row label="Test type" value={testType} />
-          <Row label="Target band" value={`Band ${target.toFixed(1)}`} />
-          <Row label="Exam date" value={examDate ? `${formatExamDate(examDate)} · ${Math.max(0, daysUntil(examDate))} days` : "Not booked"} />
-          <Row label="Daily goal" value={`${minutes} min a day`} last />
+          <Row label="Target band" value={`Band ${target.toFixed(1)}`} onPress={() => setEditing("target")} />
+          <Row label="Exam date" value={examDate ? `${formatExamDate(examDate)} · ${Math.max(0, daysUntil(examDate))} days` : "Set a date"} onPress={() => pickExamDate(examDate ?? null)} />
+          <Row label="Daily goal" value={`${minutes} min a day`} onPress={() => setEditing("minutes")} last />
+        </Card>
+        {planNote ? (
+          <Text style={styles.planNote} accessibilityLiveRegion="polite">
+            {planNote}
+          </Text>
+        ) : null}
+
+        {/* Badges */}
+        <Text style={styles.section}>{`Badges · ${earnedCount} of ${badges.rows.length}`}</Text>
+        <Card>
+          <BadgeGrid rows={badges.rows} stats={badges.stats} />
         </Card>
 
         {/* Account */}
@@ -146,6 +174,7 @@ export default function ProfileTab() {
           </Pressable>
         </View>
       </ScrollView>
+      <PlanEditSheet field={editing} target={target} minutes={Number(minutes)} onClose={() => setEditing(null)} onSaved={onPlanSaved} />
     </View>
   );
 }
@@ -219,6 +248,7 @@ const styles = StyleSheet.create({
   rowRight: { flexShrink: 1, flexDirection: "row", alignItems: "center", gap: 6 },
   rowValue: { flexShrink: 1, fontFamily: fonts.body, fontSize: 14, lineHeight: 20, letterSpacing: -0.28, color: colors.textSecondary },
 
+  planNote: { fontFamily: fonts.bodyMedium, fontSize: 13, lineHeight: 18, color: colors.successDeep, marginTop: -4, paddingHorizontal: 4 },
   deleteBtn: { alignSelf: "center", paddingVertical: 8 },
   deleteText: { fontFamily: fonts.heading, fontSize: 14, lineHeight: 18, color: "#DC2626" },
 });

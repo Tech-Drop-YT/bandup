@@ -11,7 +11,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#2F6BFF",
+        "backgroundColor": "#A6DB4C",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -29,8 +29,8 @@
       [
         "expo-splash-screen",
         {
-          "image": "./assets/mascot/kilo-head.png",
-          "imageWidth": 160,
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 180,
           "backgroundColor": "#2F6BFF"
         }
       ],
@@ -53,6 +53,12 @@
     "backgroundColor": "#F8FAFC",
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "045a49a4-864c-4bae-b285-0495b9c29a3b"
+      }
+    },
+    "owner": "khandilshadsiraj"
   }
 }

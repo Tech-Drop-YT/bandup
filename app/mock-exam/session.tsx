@@ -1,12 +1,13 @@
 import { useCallback, useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { Button } from "@/components/Button";
-import { KiloHead } from "@/components/mascot/KiloHead";
+import { Critter } from "@/components/cast/Critter";
 import { ListeningRunner } from "@/components/test/ListeningRunner";
 import { ReadingRunner } from "@/components/test/ReadingRunner";
 import { SpeakingRunner } from "@/components/test/SpeakingRunner";
 import { ProgressCard } from "@/components/test/ProgressCard";
+import { finishRoadmap } from "@/components/test/screenBits";
 import { TestShell, fmtClock } from "@/components/test/TestShell";
 import { WritingRunner } from "@/components/test/WritingRunner";
 import { withSamples } from "@/components/test/TestRow";
@@ -40,6 +41,9 @@ export default function MockExamSession() {
   const sections = useRef<Partial<Record<Module, MockSection>>>({});
   const writingJob = useRef<Promise<MockSection> | null>(null);
   const startedAt = useRef(0);
+  // Opened from the Home path in the final two weeks: finishing the mock ticks that node.
+  const { roadmap } = useLocalSearchParams<{ roadmap?: string }>();
+  const roadmapRef = useRef(roadmap);
 
   const start = async () => {
     setStage("loading");
@@ -110,6 +114,8 @@ export default function MockExamSession() {
     setError(null);
     try {
       const reportId = await withTimeout(saveMockExam(all, (Date.now() - startedAt.current) / 1000), 20_000, "Saving your report");
+      // Only a mock with at least one scored section counts for today's plan.
+      if (all.some((s) => s.band > 0)) finishRoadmap(roadmapRef.current);
       router.replace({ pathname: "/test/report/[attemptId]", params: { attemptId: reportId } });
     } catch (e) {
       console.warn("[mock] saving the report failed", e instanceof Error ? e.message : e);
@@ -127,7 +133,7 @@ export default function MockExamSession() {
     return (
       <TestShell title="Full Timed Mock Exam" subtitle="All 4 skills · about 1 hour 20 min" onBack={exit} close footer={<Button label="Start the mock exam" onPress={() => void start()} />}>
         <View style={styles.hero}>
-          <KiloHead width={84} />
+          <Critter who="kilo" size={100} mood="think" enter />
           <Text style={styles.heroTitle}>Exam conditions start now</Text>
           <Text style={styles.small}>Each section has a strict timer and submits itself at 0:00. You can't go back to a finished section.</Text>
         </View>
@@ -164,7 +170,7 @@ export default function MockExamSession() {
   if (stage === "loading" || !tests) {
     return (
       <View style={styles.center}>
-        <KiloHead width={96} />
+        <Critter who="kilo" size={110} mood="calm" />
         <ActivityIndicator color={colors.primary} size="large" />
         <Text style={styles.stepTitle}>Preparing your exam…</Text>
       </View>
@@ -176,7 +182,7 @@ export default function MockExamSession() {
     const doneIdx = ORDER.indexOf(next);
     return (
       <View style={styles.center}>
-        <KiloHead width={96} />
+        <Critter who="kilo" size={120} mood="happy" gesture="wave" enter />
         <Text style={styles.heroTitle}>{LABEL[ORDER[doneIdx - 1]]} submitted</Text>
         <Text style={[styles.small, { textAlign: "center" }]}>Next up: {LABEL[next]}. The timer starts as soon as you continue.</Text>
         <View style={styles.dots}>

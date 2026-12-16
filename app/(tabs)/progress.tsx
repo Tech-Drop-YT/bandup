@@ -12,6 +12,9 @@ import { useAuthStore } from "@/store/useAuthStore";
 import { useDiagnosticStore } from "@/store/useDiagnosticStore";
 import { useOnboardingStore } from "@/store/useOnboardingStore";
 import { openDrill } from "@/components/drill/FixItCard";
+import { KiloSays } from "@/components/cast/KiloSays";
+import { Critter } from "@/components/cast/Critter";
+import { Tap } from "@/components/Tap";
 import { colors, fonts } from "@/theme/tokens";
 
 const RANGES: { key: TrendRange; label: string; period: string }[] = [
@@ -55,7 +58,7 @@ export default function ProgressTab() {
   const period = RANGES.find((r) => r.key === range)!.period;
   const subtitle =
     last == null
-      ? "Finish a drill to start your trend"
+      ? "Your trend starts with your first test"
       : delta! > 0
         ? `Up from ${first!.toFixed(1)} to ${last.toFixed(1)} ${period}`
         : delta! < 0
@@ -100,6 +103,18 @@ export default function ProgressTab() {
         </View>
 
         <View style={{ gap: 16 }}>
+          {/* Kilo's weekly report */}
+          <Tap onPress={() => router.push("/weekly-report")} style={styles.weekly} accessibilityRole="button" accessibilityLabel="Open your weekly report from Kilo">
+            <View style={styles.weeklyKilo}>
+              <Critter who="kilo" size={58} mood="happy" gesture="wave" />
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={styles.weeklyTitle}>Your weekly report</Text>
+              <Text style={styles.weeklySub}>What improved, what slipped and next week&apos;s focus</Text>
+            </View>
+            <SvgXml xml={WEEKLY_CHEVRON} width={18} height={18} />
+          </Tap>
+
           {/* Band score trend */}
           <Card>
             <View style={{ gap: 14 }}>
@@ -163,7 +178,7 @@ export default function ProgressTab() {
                   ))}
                 </View>
               ) : (
-                <Text style={[styles.caption, { lineHeight: 16 }]}>Finish a few drills and your weak spots show up here, ranked by accuracy.</Text>
+                <KiloSays size={72} mood="think" text="Finish a test or two and I'll rank your weak spots here, with a drill for each." />
               )}
             </View>
           </Card>
@@ -283,7 +298,13 @@ function Donut({ bands }: { bands: Record<Module, number | null> }) {
   );
 }
 
+const WEEKLY_CHEVRON = `<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" stroke="${colors.white}" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
 const styles = StyleSheet.create({
+  weekly: { flexDirection: "row", alignItems: "center", gap: 12, borderRadius: 20, backgroundColor: colors.primary, paddingVertical: 12, paddingRight: 16, paddingLeft: 12 },
+  weeklyKilo: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.primaryTint, alignItems: "center", justifyContent: "flex-end", overflow: "hidden" },
+  weeklyTitle: { fontFamily: fonts.heading, fontSize: 17, lineHeight: 22, color: colors.white },
+  weeklySub: { fontFamily: fonts.body, fontSize: 13, lineHeight: 18, color: colors.primaryTint },
   root: { flex: 1 },
   content: { paddingHorizontal: 20, paddingBottom: 120, gap: 14 },
   header: { height: 34, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
