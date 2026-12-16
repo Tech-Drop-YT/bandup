@@ -5,7 +5,8 @@ import Svg, { Rect } from "react-native-svg";
 import { Button } from "@/components/Button";
 import { ExamTextInput } from "@/components/ExamTextInput";
 import { Tap } from "@/components/Tap";
-import { KiloPrompt } from "@/components/diagnostic/QuestionBlock";
+import * as Speech from "expo-speech";
+import { ExaminerPrompt } from "@/components/cast/ExaminerPrompt";
 import { MicIcon } from "@/components/diagnostic/bandCheckIcons";
 import { part3ForTopic, type FullTest } from "@/content/practiceTests";
 import { ProgressCard } from "./ProgressCard";
@@ -195,6 +196,7 @@ export function SpeakingRunner({ test, mode = "practice", credits, onSubmit, onE
 
   const startTalk = useCallback(async () => {
     setStep({ stage: "talk" });
+    await Speech.stop();
     await rec.start();
     setHasAnswer(true);
   }, [rec]);
@@ -206,6 +208,8 @@ export function SpeakingRunner({ test, mode = "practice", credits, onSubmit, onE
     if (rec.recording) {
       await next();
     } else {
+      // Kilo stops talking before the mic opens, so the question never ends up in the answer.
+      await Speech.stop();
       await rec.start();
       setHasAnswer(true);
     }
@@ -243,7 +247,7 @@ export function SpeakingRunner({ test, mode = "practice", credits, onSubmit, onE
           />
         }
       >
-        <KiloPrompt prompt="I'm your AI examiner. Answer out loud, just like the real test." />
+        <ExaminerPrompt prompt="Hi, I'm Kilo, your examiner today. I'll ask the questions out loud. Answer just like the real test." />
         {[
           { n: "Part 1", t: "Introduction & interview", d: `${script.part1.length} short questions about you. Up to ${LIMIT[1]} s each.` },
           { n: "Part 2", t: "Cue card", d: "1 minute to prepare with a notes pad, then talk for up to 2 minutes." },
@@ -322,9 +326,16 @@ export function SpeakingRunner({ test, mode = "practice", credits, onSubmit, onE
           <Text style={styles.kicker}>
             {partLabel.toUpperCase()} · QUESTION {step.i + 1} OF {step.part === 1 ? script.part1.length : part3.length}
           </Text>
-          <KiloPrompt prompt={question} />
+          <ExaminerPrompt key={`${step.part}-${step.i}`} prompt={question} speak={!rec.recording} listening={rec.recording} />
         </>
       ) : (
+        <View style={{ gap: 14 }}>
+        <ExaminerPrompt
+          prompt={isPrep ? "Here's your topic. Take one minute to make notes, then talk for up to two minutes." : "Off you go. Keep talking until I stop you."}
+          key={isPrep ? "prep" : "talk"}
+          speak={isPrep}
+          listening={rec.recording}
+        />
         <View style={styles.cue}>
           <Text style={styles.kicker}>PART 2 · CUE CARD</Text>
           <Text style={styles.cueTopic}>{script.cueCard.topic}</Text>
@@ -335,6 +346,7 @@ export function SpeakingRunner({ test, mode = "practice", credits, onSubmit, onE
               <Text style={styles.bulletText}>{p}</Text>
             </View>
           ))}
+        </View>
         </View>
       )}
 

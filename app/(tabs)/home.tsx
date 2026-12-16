@@ -12,15 +12,21 @@ import { KiloHead } from "@/components/mascot/KiloHead";
 import { TAB_BAR_SPACE } from "@/components/tabs/TabBar";
 import { HOME_ICONS } from "@/components/tabs/tabIcons";
 import { icon, type PathIcon } from "@/components/tabs/pathIcons";
-import { humanizeTag, useDashboard, type Module, type RoadmapTask, type Weakness } from "@/lib/dashboard";
+import { MODULES, humanizeTag, latestBands, overallFrom, useDashboard, type Module, type RoadmapTask, type Weakness } from "@/lib/dashboard";
 import { useAuthStore } from "@/store/useAuthStore";
 import { dayKeyFor, useRoadmapStore } from "@/store/useRoadmapStore";
-import { useTodayRoadmap } from "@/lib/personalize";
+import { daysToExam, fmtMinutes, phaseLine, useTodayRoadmap } from "@/lib/personalize";
 import { openTest } from "@/components/test/TestRow";
 import { openDrill } from "@/components/drill/FixItCard";
 import { firstSample } from "@/content/practiceTests";
 import { useDiagnosticStore } from "@/store/useDiagnosticStore";
-import { daysUntil, useOnboardingStore } from "@/store/useOnboardingStore";
+import { useOnboardingStore } from "@/store/useOnboardingStore";
+import { ExamCountdownCard } from "@/components/home/ExamCountdownCard";
+import { DoNowCard, type DoNow } from "@/components/home/DoNowCard";
+import { StreakToast } from "@/components/home/StreakToast";
+import { BadgeCelebration } from "@/components/badges/BadgeCelebration";
+import { useBadges } from "@/lib/useBadges";
+import { overallBand } from "@/lib/scoring";
 import { colors, fonts } from "@/theme/tokens";
 
 const MODULE_LABEL: Record<Module, string> = { listening: "Listening", reading: "Reading", writing: "Writing", speaking: "Speaking" };
@@ -59,7 +65,7 @@ const NODE = 88;
 const LEFT_X = 117;
 const RIGHT_X = 268;
 
-/** Home: header pills, Today's Focus banner and the winding learning path. */
+/** Home: greeting, exam countdown, "Do this now" and the winding learning path. */
 export default function HomeTab() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -67,7 +73,7 @@ export default function HomeTab() {
   const user = useAuthStore((s) => s.user);
   const local = useOnboardingStore();
   const localScores = useDiagnosticStore((s) => s.scores);
-  const { roadmap, roadmapDone, weaknesses, attempts, tests: bankTests, loading, reload } = useDashboard();
+  const { roadmap, roadmapDone, weaknesses, attempts, mocks, tests: bankTests, loading, reload } = useDashboard();
   const dayKey = dayKeyFor(user?.id);
   const doneToday = useRoadmapStore((s) => s.done[dayKey]);
   const scrollRef = useRef<ScrollViewInstance>(null);
@@ -76,15 +82,25 @@ export default function HomeTab() {
 
   const target = profile?.target_band != null ? Number(profile.target_band) : local.targetBand;
   const examDate = profile ? profile.exam_date : local.examPreset === "unbooked" ? null : local.examDate;
-  const daysLeft = examDate ? daysUntil(examDate) : null;
   const streak = profile?.streak_count ?? 0;
   const name = profile?.full_name ?? (user?.user_metadata?.full_name as string | undefined) ?? user?.email ?? "";
   // Saved on the account (survives logout/login), or just taken on this phone.
   const diagnostic = (profile?.diagnostic_scores as Partial<Record<Module, number>> | null | undefined) ?? localScores ?? null;
+  const firstName = (profile?.full_name ?? (user?.user_metadata?.full_name as string | undefined) ?? "").trim().split(/\s+/)[0] ?? "";
+  // Same as the Band Check result: the four skills, a skipped one counting as 0.
+  const diagBands = diagnostic ? MODULES.map((m) => Number(diagnostic[m] ?? 0)) : [];
+  const startBand = diagBands.some((b) => b > 0) ? overallBand(diagBands) : null;
   // Done when it's saved on the account, taken on this phone, or the student already has any test attempts.
   const checkDoneEarly = localScores != null || profile?.diagnostic_completed_at != null || attempts.length > 0;
   // Today's personalised plan: saved in daily_roadmap (or on the phone), generated once per day.
-  const tasks = useTodayRoadmap(user?.id ?? null, roadmap, checkDoneEarly && !loading, { attempts, weaknesses, tests: bankTests, diagnostic }, DEFAULT_TASKS).slice(0, 3);
+  // The plan follows the countdown: full mocks in the last two weeks, light review the day before.
+  const daysLeft = daysToExam(examDate);
+  const dailyMinutes = profile?.daily_minutes != null ? Number(profile.daily_minutes) : local.dailyMinutes;
+  const inputs = { attempts, weaknesses, tests: bankTests, diagnostic, daysLeft, dailyMinutes, targetBand: target };
+  const tasks = useTodayRoadmap(user?.id ?? null, roadmap, checkDoneEarly && !loading, inputs, DEFAULT_TASKS, roadmapDone).slice(0, 3);
+  const phaseNote = checkDoneEarly ? phaseLine(daysLeft) : null;
+  // Milestone badges: recorded (and celebrated once) after the account's numbers load.
+  const badges = useBadges(user?.id ?? null, { attempts, mocks, streak, diagnosticDone: checkDoneEarly, target }, !loading && profile != null);
   // Saved on the account (survives logout/login), or just taken on this phone.
   const checkDone = checkDoneEarly;
   /** Still reading the account from Supabase: don't flash the Quick Band Check as unfinished. */
@@ -108,7 +124,9 @@ export default function HomeTab() {
     i === 0 ? { x: width / 2, y: CHECK_Y } : { x: sx(i % 2 === 1 ? LEFT_X : RIGHT_X), y: FIRST_TASK_Y + (i - 1) * ROW_PITCH },
   );
   const pathHeight = centers[centers.length - 1].y + NODE / 2 + 16;
-  const focus = focusText(weaknesses, tasks, checkDone);
+  const nowBand = overallFrom(latestBands(attempts)) ?? startBand;
+  const showPath = () => scrollRef.current?.scrollTo({ y: pathTop + DIVIDER_Y - 12, animated: true });
+  const doNow = hydrating ? null : buildDoNow(nodes, weaknesses, streak, showPath);
 
   // ---- Live progression: pop the finished node, draw its track, run Kilo to the next node ----
   const activeIndex = nodes.findIndex((n) => n.state === "active");
@@ -160,15 +178,16 @@ export default function HomeTab() {
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
       <StatusBar style="dark" />
-      {/* Header: exam countdown, target band | streak, avatar */}
+      {/* Header: greeting | streak, avatar */}
       <View style={styles.header}>
-        <View style={styles.pills}>
-          <Pill
-            xml={icon("calendar", colors.primary, 16, 2.2)}
-            value={daysLeft != null ? `${daysLeft}d` : "–"}
-            label={daysLeft != null ? `${daysLeft} days until your exam` : "Exam date not set"}
-          />
-          <Pill xml={icon("target", "#E5484D", 16, 2.2)} value={target.toFixed(1)} label={`Target band ${target.toFixed(1)}`} />
+        <View style={{ flex: 1 }}>
+          <Text style={styles.hello} numberOfLines={1}>
+            {greeting()}
+            {firstName ? `, ${firstName}` : ""}
+          </Text>
+          <Text style={styles.helloSub} numberOfLines={1}>
+            {checkDone ? `Aiming for Band ${target.toFixed(1)}` : "Let's find your starting band"}
+          </Text>
         </View>
         <View style={styles.pills}>
           <Pill xml={HOME_ICONS.flame} value={`${streak}`} label={`${streak} day streak`} />
@@ -178,6 +197,8 @@ export default function HomeTab() {
         </View>
       </View>
 
+      {!hydrating && user && profile ? <StreakToast streak={streak} top={insets.top + 6} userId={user.id} /> : null}
+      {badges.fresh.length ? <BadgeCelebration badges={badges.fresh} onClose={badges.acknowledge} /> : null}
       <ScrollView
         ref={scrollRef}
         contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE }}
@@ -185,27 +206,14 @@ export default function HomeTab() {
         onScrollBeginDrag={() => setOpen(null)}
         refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} tintColor={colors.primary} />}
       >
-        {/* Today's Focus banner */}
-        <View style={styles.bannerLip}>
-          <View style={styles.banner}>
-            <View style={styles.bannerText}>
-              <Text style={styles.bannerLabel}>TODAY'S FOCUS</Text>
-              <Text style={styles.bannerTitle} numberOfLines={2}>
-                {focus}
-              </Text>
-            </View>
-            <View style={styles.bannerRule} />
-            <Tap
-              onPress={() => scrollRef.current?.scrollTo({ y: pathTop + DIVIDER_Y - 12, animated: true })}
-              accessibilityRole="button"
-              accessibilityLabel="Show today's tasks"
-              hitSlop={8}
-              style={styles.bannerButton}
-            >
-              <SvgXml xml={icon("notebook", "#FFFFFF", 28, 2)} width={28} height={28} />
-            </Tap>
+        <ExamCountdownCard examDate={examDate} target={target} startBand={startBand} nowBand={nowBand} />
+        {doNow ? <DoNowCard item={doNow} /> : null}
+        {phaseNote ? (
+          <View style={styles.phase}>
+            <View style={styles.phaseDot} />
+            <Text style={styles.phaseText}>{phaseNote}</Text>
           </View>
-        </View>
+        ) : null}
 
         {/* Winding path (a spinner while the account's progress loads, so it never flashes as reset) */}
         {hydrating ? (
@@ -236,7 +244,7 @@ export default function HomeTab() {
           {/* Section divider (its label hides the track behind it) */}
           <View style={[styles.divider, { top: DIVIDER_Y }]} pointerEvents="none">
             <View style={styles.rule} />
-            <Text style={styles.dividerText}>Today Personalized Tasks</Text>
+            <Text style={styles.dividerText}>Today&apos;s plan</Text>
             <View style={styles.rule} />
           </View>
 
@@ -257,7 +265,7 @@ export default function HomeTab() {
             }
             const leftSide = i % 2 === 1;
             const title = node.kind === "task" ? node.task.title : "Your band report";
-            const sub = node.kind === "task" ? `${node.task.kind === "drill" ? "Fix-it" : MODULE_LABEL[node.task.module]} · ${node.task.minutes} min` : "Unlocks after stage 1";
+            const sub = node.kind === "task" ? node.task.kind === "mock" ? `All 4 skills · ${fmtMinutes(node.task.minutes)}` : `${node.task.kind === "drill" ? "Fix-it" : node.task.kind === "review" ? "Review" : MODULE_LABEL[node.task.module]} · ${node.task.minutes} min` : "Unlocks after stage 1";
             return (
               <View key={i}>
                 <Tap
@@ -386,16 +394,67 @@ function RunningKilo({ from, to, glide, hop }: { from: Pt; to: Pt; glide: { valu
   );
 }
 
-/** Today's focus line: top weaknesses when known, else today's first tasks. */
-function focusText(weaknesses: Weakness[], tasks: RoadmapTask[], checkDone: boolean): string {
-  if (!checkDone) return "Find your starting band in 15 minutes";
-  const w = weaknesses.slice(0, 2).map((x) => humanizeTag(x.skill_tag));
-  if (w.length === 2) return `${w[0]} & ${w[1]}`;
-  if (w.length === 1) return `${MODULE_LABEL[weaknesses[0].module]}: ${w[0]}`;
-  return tasks
-    .slice(0, 2)
-    .map((t) => `${MODULE_LABEL[t.module]} ${t.title.replace(/ (drill|tour)$/i, "")}`)
-    .join(" & ");
+/** Opens a path task: a Fix-it lesson, the full mock, the Mistake Vault or the task's test. */
+function openTask(task: RoadmapTask, index: number) {
+  if (task.kind === "drill") openDrill({ source: "path", tag: task.skillTag, module: task.module, roadmap: index });
+  else if (task.kind === "mock") router.push({ pathname: "/mock-exam/session", params: { roadmap: String(index) } });
+  else if (task.kind === "review") router.push({ pathname: "/practice/vault", params: { roadmap: String(index) } });
+  else openTest(task.module, task.testId ?? firstSample(task.module).id, index);
+}
+
+function greeting(now = new Date()): string {
+  const h = now.getHours();
+  return h < 5 ? "Up late" : h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+}
+
+/** Darker than the skill badges so a white icon keeps 3:1 contrast. */
+const MODULE_TINT: Record<Module, string> = { listening: "#2F6BFF", reading: "#0B8A5E", writing: "#C2610A", speaking: "#7C5CFF" };
+
+/** The single next step on today's path, and why it was picked. */
+function buildDoNow(nodes: PathNode[], weaknesses: Weakness[], streak: number, showPath: () => void): DoNow {
+  const i = nodes.findIndex((n) => n.state === "active");
+  const node = i >= 0 ? nodes[i] : nodes[nodes.length - 1];
+  if (node.kind === "check") {
+    return {
+      state: "next",
+      kicker: "START HERE · 15 MIN",
+      title: "Take your Quick Band Check",
+      reason: "4 short tasks, one per skill. Your daily plan is built from the result.",
+      iconName: "target",
+      tint: colors.primary,
+      cta: "Start",
+      onPress: () => router.push("/diagnostic"),
+    };
+  }
+  if (node.kind === "task") {
+    const task = node.task;
+    const weak = task.skillTag ? weaknesses.find((w) => w.skill_tag === task.skillTag) : undefined;
+    return {
+      state: "next",
+      kicker: task.kind === "mock" ? `DO THIS TODAY · ABOUT ${fmtMinutes(task.minutes).toUpperCase()}` : `DO THIS NOW · ${task.minutes} MIN`,
+      title: task.goal ?? task.title,
+      reason: weak
+        ? `${humanizeTag(weak.skill_tag)} is at ${Math.round(weak.accuracy_percent)}% for you. ${task.focusReason ?? ""}`.trim()
+        : (task.focusReason ?? `${MODULE_LABEL[task.module]} practice picked for today.`),
+      iconName: MODULE_ICON[task.module],
+      tint: MODULE_TINT[task.module],
+      cta: "Start",
+      onPress: () => openTask(task, i - 1),
+      secondary: { label: "Today's plan", onPress: showPath },
+    };
+  }
+  const weak = weaknesses[0];
+  return {
+    state: "done",
+    kicker: "TODAY'S PLAN IS DONE",
+    title: streak > 1 ? `${streak}-day streak. Brilliant work.` : "Brilliant work today.",
+    reason: weak ? `Got 5 more minutes? ${humanizeTag(weak.skill_tag)} is your weakest spot at ${Math.round(weak.accuracy_percent)}%.` : "A new plan is ready tomorrow. Extra practice is in the Practice tab.",
+    iconName: "trophy",
+    tint: GOLD,
+    cta: weak ? "Fix my weak spot" : "Practice more",
+    onPress: () => (weak ? openDrill({ source: "progress", tag: weak.skill_tag, module: weak.module }) : router.navigate("/practice")),
+    secondary: { label: "Progress", onPress: () => router.navigate("/progress") },
+  };
 }
 
 function Pill({ xml, value, label }: { xml: string; value: string; label: string }) {
@@ -483,12 +542,16 @@ function Popover({ node, taskIndex, x, top, width, onClose }: { node: PathNode; 
     // Inside the popover: the goal and why it matters for this student, not the short path label.
     title = task.goal ?? task.title;
     reason = task.focusReason ?? `${MODULE_LABEL[task.module]} practice picked for today`;
-    sub = task.kind === "drill" ? `${task.taskCount ?? 8} bite-size exercises · ${task.minutes} min` : `${task.taskCount ?? 1} ${(task.taskCount ?? 1) === 1 ? "task" : "tasks"} · ${task.minutes} min`;
-    // Opens the task's own test or Fix-it lesson; finishing it marks this node done on the path.
-    go = () =>
+    sub =
       task.kind === "drill"
-        ? openDrill({ source: "path", tag: task.skillTag, module: task.module, roadmap: taskIndex })
-        : openTest(task.module, task.testId ?? firstSample(task.module).id, taskIndex);
+        ? `${task.taskCount ?? 8} bite-size exercises · ${task.minutes} min`
+        : task.kind === "mock"
+          ? `All 4 skills, timed · about ${fmtMinutes(task.minutes)}`
+          : task.kind === "review"
+            ? `Saved mistakes · ${task.minutes} min`
+            : `${task.taskCount ?? 1} ${(task.taskCount ?? 1) === 1 ? "task" : "tasks"} · ${task.minutes} min`;
+    // Opens the task's own test or Fix-it lesson; finishing it marks this node done on the path.
+    go = () => openTask(task, taskIndex);
   } else {
     title = "Your band report";
     sub = locked ? "Unlocks after stage 1" : "See how far you've come";
@@ -534,21 +597,19 @@ const shadow = {
 const styles = StyleSheet.create({
   pathLoading: { height: 320, alignItems: "center", justifyContent: "center" },
   root: { flex: 1, backgroundColor: colors.sheet },
-  header: { height: 54, paddingHorizontal: 20, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  header: { height: 60, paddingHorizontal: 20, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
+  hello: { fontFamily: fonts.heading, fontSize: 22, lineHeight: 27, color: colors.ink },
+  helloSub: { fontFamily: fonts.bodyMedium, fontSize: 13, lineHeight: 17, color: colors.textSubtle },
   pills: { flexDirection: "row", alignItems: "center", gap: 10 },
   pill: { flexDirection: "row", alignItems: "center", gap: 6, height: 36, paddingLeft: 12, paddingRight: 14, borderRadius: 20, backgroundColor: colors.surface, ...shadow },
   pillText: { fontFamily: fonts.heading, fontSize: 15, lineHeight: 18, color: colors.ink },
   avatarFallback: { backgroundColor: colors.primaryTint, alignItems: "center", justifyContent: "center" },
   avatarInitial: { fontFamily: fonts.heading, color: colors.primary },
 
-  bannerLip: { marginHorizontal: 20, marginTop: 8, marginBottom: 6, borderRadius: 20, backgroundColor: colors.primaryShadow, paddingBottom: 4 },
-  banner: { flexDirection: "row", alignItems: "stretch", borderRadius: 20, backgroundColor: colors.primary, overflow: "hidden" },
-  bannerText: { flex: 1, paddingVertical: 16, paddingLeft: 18, paddingRight: 12, gap: 4 },
-  bannerLabel: { fontFamily: fonts.heading, fontSize: 12, lineHeight: 16, letterSpacing: 0.8, color: "rgba(255,255,255,0.8)" },
-  bannerTitle: { fontFamily: fonts.heading, fontSize: 20, lineHeight: 26, color: "#FFFFFF" },
-  bannerRule: { width: 1, backgroundColor: "rgba(255,255,255,0.25)" },
-  bannerButton: { width: 72, flex: 1, alignItems: "center", justifyContent: "center" },
 
+  phase: { flexDirection: "row", alignItems: "center", gap: 8, marginHorizontal: 24, marginTop: 4, marginBottom: 4 },
+  phaseDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.accentYellow },
+  phaseText: { flex: 1, fontFamily: fonts.bodyMedium, fontSize: 13, lineHeight: 18, color: colors.textSecondary },
   divider: { position: "absolute", left: 20, right: 20, flexDirection: "row", alignItems: "center", height: 20 },
   rule: { flex: 1, height: 1, backgroundColor: colors.track },
   dividerText: {

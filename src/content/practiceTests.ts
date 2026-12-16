@@ -316,6 +316,9 @@ export const MOCK_TIMINGS = {
   writingSeconds: 40 * 60,
 } as const;
 
+/** About how long the whole mock takes: the timed parts plus the recording (~5 min) and Speaking (~10 min). */
+export const MOCK_MINUTES = Math.round((MOCK_TIMINGS.listeningAnswerSeconds + MOCK_TIMINGS.readingSeconds + MOCK_TIMINGS.writingSeconds) / 60) + 15;
+
 /**
  * Part 3 questions matched to the cue card topic, used when the AI can't write follow-ups
  * (timeout, offline, upload failed) so the student can always finish the test.

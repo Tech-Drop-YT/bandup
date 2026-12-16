@@ -1,6 +1,10 @@
 import { useMemo, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import { ScoringHero } from "@/components/diagnostic/ScoringHero";
+import { KiloSays } from "@/components/cast/KiloSays";
+import type { Gesture, Mood } from "@/components/cast/cast";
+import { useAuthStore } from "@/store/useAuthStore";
+import { useOnboardingStore } from "@/store/useOnboardingStore";
 import { Tap } from "@/components/Tap";
 import { humanizeTag } from "@/lib/dashboard";
 import type { SpeakingReport, WritingReport } from "@/lib/backend";
@@ -24,8 +28,28 @@ export function Hero({ band, label, sub }: { band: number; label: string; sub?: 
       </Text>
       <Text style={styles.heroLabel}>{label}</Text>
       {sub ? <Text style={styles.heroSub}>{sub}</Text> : null}
+      <KiloReaction band={band} />
     </View>
   );
+}
+
+/** Kilo reacts to the band against the student's own target. */
+function KiloReaction({ band }: { band: number }) {
+  const profileTarget = useAuthStore((s) => s.profile?.target_band);
+  const localTarget = useOnboardingStore((s) => s.targetBand);
+  const target = profileTarget != null ? Number(profileTarget) : localTarget;
+  const gap = target - band;
+  const r: { mood: Mood; gesture: Gesture; text: string } =
+    band <= 0
+      ? { mood: "calm", gesture: "none", text: "Tough one, and that's fine. Every mistake below turns into a drill, so this is exactly how you climb." }
+      : gap <= 0
+        ? { mood: "cheer", gesture: "cheer", text: `Band ${band.toFixed(1)}! That's your target level. Now let's make it happen every time.` }
+        : gap <= 0.5
+          ? { mood: "happy", gesture: "wave", text: `So close! Just ${gap.toFixed(1)} off your Band ${target.toFixed(1)} target.` }
+          : gap <= 1.5
+            ? { mood: "think", gesture: "none", text: `${gap.toFixed(1)} to go for Band ${target.toFixed(1)}. The fixes below are your fastest wins.` }
+            : { mood: "calm", gesture: "none", text: `A real starting point. Work through the fixes below and we'll close the ${gap.toFixed(1)} band gap together.` };
+  return <KiloSays text={r.text} mood={r.mood} gesture={r.gesture} size={80} style={{ alignSelf: "stretch", marginTop: 12 }} />;
 }
 
 function Stat({ value, label }: { value: string; label: string }) {

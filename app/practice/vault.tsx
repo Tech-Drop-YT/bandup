@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, { interpolate, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
@@ -8,7 +8,9 @@ import { Button } from "@/components/Button";
 import { openDrill } from "@/components/drill/FixItCard";
 import { ChevronLeft } from "@/components/icons";
 import { KiloHead } from "@/components/mascot/KiloHead";
+import { Critter } from "@/components/cast/Critter";
 import { ProGate } from "@/components/ProGate";
+import { finishRoadmap } from "@/components/test/screenBits";
 import { Tap } from "@/components/Tap";
 import { humanizeTag } from "@/lib/dashboard";
 import { getSupabase } from "@/lib/supabase";
@@ -106,6 +108,14 @@ function Vault() {
 
   const sampleMode = queue != null && totalSaved === 0;
 
+  // Opened from the Home path (light review near the exam): a finished session ticks that node.
+  const { roadmap } = useLocalSearchParams<{ roadmap?: string }>();
+  const reviewed = stats.gotIt + stats.again;
+  const sessionDone = queue != null && !card && reviewed > 0 && !sampleMode;
+  useEffect(() => {
+    if (sessionDone) finishRoadmap(roadmap);
+  }, [sessionDone, roadmap]);
+
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
       <StatusBar style="dark" />
@@ -126,7 +136,7 @@ function Vault() {
           <ActivityIndicator color={colors.primary} style={{ marginTop: 80 }} />
         ) : !card ? (
           <View style={styles.done}>
-            <KiloHead width={110} />
+            <Critter who="kilo" size={130} mood={stats.gotIt + stats.again > 0 ? "cheer" : "calm"} gesture={stats.gotIt + stats.again > 0 ? "cheer" : "wave"} enter />
             <Text style={styles.doneTitle}>{stats.gotIt + stats.again > 0 ? "Session complete!" : "All caught up"}</Text>
             <Text style={[styles.small, { textAlign: "center" }]}>
               {stats.gotIt + stats.again > 0
