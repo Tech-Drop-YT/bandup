@@ -7,7 +7,7 @@ import { SPEAKING } from "@/content/diagnostic";
 import { useDiagnosticStore } from "@/store/useDiagnosticStore";
 import { colors, fonts } from "@/theme/tokens";
 import { MicIcon, TimerIcon } from "./bandCheckIcons";
-import { KiloPrompt } from "./QuestionBlock";
+import { ExaminerPrompt } from "@/components/cast/ExaminerPrompt";
 
 function fmt(sec: number) {
   const s = Math.floor(sec);
@@ -105,7 +105,7 @@ export function SpeakingStage({ controls }: { controls: ReturnType<typeof useSpe
 
   return (
     <>
-      <KiloPrompt prompt={SPEAKING.prompt} />
+      <ExaminerPrompt prompt={SPEAKING.prompt} speak={!recording} listening={recording} />
 
       <View style={styles.cue}>
         <View style={styles.cueTop}>

@@ -1,7 +1,7 @@
 import { StyleSheet, Text, View } from "react-native";
 import { router } from "expo-router";
 import { Button } from "@/components/Button";
-import { KiloHead } from "@/components/mascot/KiloHead";
+import { Critter } from "@/components/cast/Critter";
 import { useRoadmapStore } from "@/store/useRoadmapStore";
 import { colors, fonts } from "@/theme/tokens";
 
@@ -14,7 +14,7 @@ export function finishRoadmap(roadmap: string | undefined) {
 export function MissingTest({ title = "This test isn't available", body = "It may have been removed, or your plan doesn't include it yet." }: { title?: string; body?: string } = {}) {
   return (
     <View style={styles.root}>
-      <KiloHead width={96} />
+      <Critter who="kilo" size={110} mood="sad" enter />
       <Text style={styles.title}>{title}</Text>
       <Text style={styles.body}>{body}</Text>
       <View style={{ alignSelf: "stretch" }}>

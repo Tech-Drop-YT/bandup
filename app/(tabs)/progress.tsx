@@ -12,6 +12,7 @@ import { useAuthStore } from "@/store/useAuthStore";
 import { useDiagnosticStore } from "@/store/useDiagnosticStore";
 import { useOnboardingStore } from "@/store/useOnboardingStore";
 import { openDrill } from "@/components/drill/FixItCard";
+import { KiloSays } from "@/components/cast/KiloSays";
 import { colors, fonts } from "@/theme/tokens";
 
 const RANGES: { key: TrendRange; label: string; period: string }[] = [
@@ -55,7 +56,7 @@ export default function ProgressTab() {
   const period = RANGES.find((r) => r.key === range)!.period;
   const subtitle =
     last == null
-      ? "Finish a drill to start your trend"
+      ? "Your trend starts with your first test"
       : delta! > 0
         ? `Up from ${first!.toFixed(1)} to ${last.toFixed(1)} ${period}`
         : delta! < 0
@@ -163,7 +164,7 @@ export default function ProgressTab() {
                   ))}
                 </View>
               ) : (
-                <Text style={[styles.caption, { lineHeight: 16 }]}>Finish a few drills and your weak spots show up here, ranked by accuracy.</Text>
+                <KiloSays size={72} mood="think" text="Finish a test or two and I'll rank your weak spots here, with a drill for each." />
               )}
             </View>
           </Card>

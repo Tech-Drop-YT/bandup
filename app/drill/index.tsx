@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, { FadeIn, FadeInDown, SlideInDown, ZoomIn, useAnimatedStyle, useSharedValue, withTiming } from "react-native-reanimated";
 import { Button } from "@/components/Button";
 import { CheckIcon, CloseIcon, StarsIcon } from "@/components/icons";
-import { KiloHead } from "@/components/mascot/KiloHead";
+import { Critter } from "@/components/cast/Critter";
 import { finishRoadmap } from "@/components/test/screenBits";
 import {
   BuildView,
@@ -306,7 +306,7 @@ export default function DrillScreen() {
     return (
       <View style={[styles.center, { paddingTop: insets.top }]}>
         <StatusBar style="dark" />
-        <KiloHead width={96} />
+        <Critter who="kilo" size={110} mood="think" talking />
         <Text style={styles.h2}>{phase === "next" ? "Writing a new scenario…" : "Building your lesson…"}</Text>
         <Text style={styles.body}>{phase === "next" ? "Same rule, new sentences." : "Finding the rule behind your mistake and writing fresh practice."}</Text>
       </View>
@@ -326,7 +326,7 @@ export default function DrillScreen() {
             <Text style={[styles.h1, { textAlign: "left" }]}>{lesson.coach.concept}</Text>
           </Animated.View>
           <Animated.View entering={FadeInDown.delay(80)} style={styles.ruleRow}>
-            <KiloHead width={64} />
+            <Critter who="kilo" size={76} mood="happy" gesture="explain" talking={false} />
             <View style={styles.bubble}>
               <Text style={styles.bubbleText}>{t.explain}</Text>
             </View>
@@ -389,7 +389,7 @@ export default function DrillScreen() {
       <View style={[styles.center, { paddingTop: insets.top, paddingBottom: insets.bottom + 16 }]}>
         <StatusBar style="dark" />
         <Animated.View entering={ZoomIn.springify().damping(12)}>
-          <KiloHead width={104} />
+          <Critter who="kilo" size={130} mood={last?.passed ? "cheer" : "think"} gesture={last?.passed ? "cheer" : "none"} />
         </Animated.View>
         <Text style={styles.h1}>{last?.passed ? "Round passed!" : "Almost there"}</Text>
         <Text style={styles.body}>
@@ -414,7 +414,7 @@ export default function DrillScreen() {
       <View style={[styles.center, { paddingTop: insets.top, paddingBottom: insets.bottom + 16 }]}>
         <StatusBar style="dark" />
         <Animated.View entering={ZoomIn.springify().damping(10)}>
-          <KiloHead width={120} />
+          <Critter who="kilo" size={150} mood={result.mastered ? "cheer" : "happy"} gesture={result.mastered ? "cheer" : "wave"} />
         </Animated.View>
         <Text style={styles.h1}>{result.mastered ? "Rule mastered!" : "Good progress"}</Text>
         <Text style={styles.body}>

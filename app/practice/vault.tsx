@@ -8,6 +8,7 @@ import { Button } from "@/components/Button";
 import { openDrill } from "@/components/drill/FixItCard";
 import { ChevronLeft } from "@/components/icons";
 import { KiloHead } from "@/components/mascot/KiloHead";
+import { Critter } from "@/components/cast/Critter";
 import { ProGate } from "@/components/ProGate";
 import { Tap } from "@/components/Tap";
 import { humanizeTag } from "@/lib/dashboard";
@@ -126,7 +127,7 @@ function Vault() {
           <ActivityIndicator color={colors.primary} style={{ marginTop: 80 }} />
         ) : !card ? (
           <View style={styles.done}>
-            <KiloHead width={110} />
+            <Critter who="kilo" size={130} mood={stats.gotIt + stats.again > 0 ? "cheer" : "calm"} gesture={stats.gotIt + stats.again > 0 ? "cheer" : "wave"} enter />
             <Text style={styles.doneTitle}>{stats.gotIt + stats.again > 0 ? "Session complete!" : "All caught up"}</Text>
             <Text style={[styles.small, { textAlign: "center" }]}>
               {stats.gotIt + stats.again > 0

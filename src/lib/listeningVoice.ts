@@ -104,7 +104,10 @@ export type SpeechHandle = { stop: () => void };
  * Reads the script sentence by sentence. onDone fires once, after the last sentence
  * (or after a failure, so the test never hangs).
  */
-export function speakScript(script: string, opts: { onStart?: () => void; onDone: () => void }): SpeechHandle {
+export function speakScript(
+  script: string,
+  opts: { onStart?: () => void; onDone: () => void; /** A sentence starts (speaker 0 or 1), or null in the pause after it. */ onSpeaker?: (speaker: number | null) => void },
+): SpeechHandle {
   let stopped = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let finished = false;
@@ -132,11 +135,15 @@ export function speakScript(script: string, opts: { onStart?: () => void; onDone
         rate: RATE,
         pitch,
         volume: 1.0,
-        onStart: i === 0 ? opts.onStart : undefined,
+        onStart: () => {
+          if (i === 0) opts.onStart?.();
+          opts.onSpeaker?.(seg.speaker);
+        },
         onDone: () => {
           if (stopped) return;
           // A sentence that "finished" instantly means the chosen voice isn't installed: use the default.
           if (!fallback && voice && Date.now() - began < 150 && seg.text.length > 20) return say(i, true);
+          opts.onSpeaker?.(null);
           timer = setTimeout(() => say(i + 1, fallback), seg.pauseAfterMs);
         },
         onError: (e) => {

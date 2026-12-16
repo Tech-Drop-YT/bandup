@@ -1,12 +1,11 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Animated, StyleSheet, Text, View, type ScrollViewInstance } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { StyleSheet, Text, View, type ScrollViewInstance } from "react-native";
 import { useAudioPlayer, useAudioPlayerStatus } from "expo-audio";
 import * as Speech from "expo-speech";
 import { Button } from "@/components/Button";
-import { Tap } from "@/components/Tap";
-import { CoverImage } from "@/components/CoverImage";
-import { HeadphonesIcon, LockIcon, OnceInfoIcon, PlayIcon } from "@/components/diagnostic/bandCheckIcons";
+import { LockIcon } from "@/components/diagnostic/bandCheckIcons";
+import { TalkingScene } from "@/components/cast/TalkingScene";
+import { buildTimeline, speakerAt } from "@/lib/scriptTimeline";
 import type { FullTest } from "@/content/practiceTests";
 import { resetPlaybackRouting } from "@/lib/audioMode";
 import { estimateSeconds, preloadVoices, speakScript, type SpeechHandle } from "@/lib/listeningVoice";
@@ -15,8 +14,6 @@ import { cacheRecording, humanRecordingFor } from "@/lib/listeningAudioCache";
 import { colors, fonts } from "@/theme/tokens";
 import { ObjectiveQuestions } from "./ObjectiveQuestions";
 import { TestShell, confirmLeave, fmtClock, useCountdown } from "./TestShell";
-
-const bg = require("../../../assets/images/diagnostic-listening-bg.jpg");
 
 type Phase = "ready" | "playing" | "done";
 
@@ -45,6 +42,8 @@ function useSinglePlay(test: FullTest) {
   const [phase, setPhase] = useState<Phase>("ready");
   const [source, setSource] = useState<Source>(human || asset != null ? "file" : test.transcript ? "speech" : "timer");
   const [simElapsed, setSimElapsed] = useState(0);
+  /** Phone-voice mode: which speaker is reading right now (null between sentences). */
+  const [ttsSpeaker, setTtsSpeaker] = useState<number | null>(null);
   const startedAt = useRef(0);
   const tick = useRef<ReturnType<typeof setInterval> | null>(null);
   const watchdog = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -108,7 +107,11 @@ function useSinglePlay(test: FullTest) {
     speech.current?.stop();
     speech.current = speakScript(test.transcript!, {
       onStart: () => console.log("[listening] AI voice started"),
-      onDone: finish,
+      onSpeaker: setTtsSpeaker,
+      onDone: () => {
+        setTtsSpeaker(null);
+        finish();
+      },
     });
   }, [test.transcript, finish]);
 
@@ -153,7 +156,7 @@ function useSinglePlay(test: FullTest) {
 
   const total = source === "file" ? Math.max(1, status.duration || estimate) : estimate;
   const elapsed = phase === "done" ? total : source === "file" ? status.currentTime : Math.min(simElapsed, total * 0.98);
-  return { phase, play, progress: Math.min(1, elapsed / total), total, elapsed, mode: source, loading };
+  return { phase, play, progress: Math.min(1, elapsed / total), total, elapsed, mode: source, loading, ttsSpeaker };
 }
 
 type Props = {
@@ -187,6 +190,16 @@ export function ListeningRunner({ test, answerSeconds, mode = "practice", onSubm
   const clock = useCountdown(limit, () => submit(limit), audio.phase !== "ready");
   const locked = audio.phase === "ready";
   const answered = test.questions.filter((q) => answers[q.id]?.trim()).length;
+  const timeline = useMemo(() => buildTimeline(test.id, test.transcript ?? ""), [test.id, test.transcript]);
+  // Recording: who talks follows the script's turns along the timeline. Phone voice: it tells us.
+  const speaker =
+    audio.phase !== "playing"
+      ? null
+      : audio.mode === "speech"
+        ? audio.ttsSpeaker == null
+          ? null
+          : (timeline.speakers[audio.ttsSpeaker] ?? timeline.speakers[0] ?? null)
+        : (speakerAt(timeline, audio.progress) ?? (timeline.speakers.length === 1 ? timeline.speakers[0] : null));
 
   return (
     <TestShell
@@ -199,46 +212,16 @@ export function ListeningRunner({ test, answerSeconds, mode = "practice", onSubm
       progress={answered / Math.max(1, test.questions.length)}
       footer={<Button label={submitting ? "Scoring…" : mode === "mock" ? "Submit Listening" : "Submit answers"} disabled={locked || submitting} onPress={() => submit(clock.elapsed)} />}
     >
-      <View style={styles.media}>
-        <CoverImage source={bg} />
-        <LinearGradient colors={["rgba(12,13,14,0)", "rgba(12,13,14,0.95)"]} locations={[0.3, 1]} style={StyleSheet.absoluteFill} />
-        <View style={styles.mediaBody}>
-          <View style={styles.onceRow}>
-            <OnceInfoIcon />
-            <Text style={styles.once}>Plays once · no pause, no replay</Text>
-          </View>
-          <View style={styles.playRow}>
-            <Tap
-              onPress={() => void audio.play()}
-              disabled={audio.phase !== "ready" || audio.loading}
-              accessibilityRole="button"
-              accessibilityLabel={audio.loading ? "Loading audio" : audio.phase === "ready" ? "Play the recording. It plays once." : audio.phase === "playing" ? "Playing" : "Finished"}
-              style={[styles.play, audio.phase !== "ready" && { backgroundColor: "rgba(255,255,255,0.25)" }]}
-            >
-              {audio.loading ? <ActivityIndicator color={colors.primary} /> : audio.phase === "ready" ? <PlayIcon /> : <HeadphonesIcon />}
-            </Tap>
-            <View style={{ flex: 1, gap: 6 }}>
-              <Text style={styles.mediaTitle} numberOfLines={1}>
-                {audio.loading ? "Loading audio…" : audio.phase === "ready" ? "Tap play when you're ready" : audio.phase === "playing" ? "Listening…" : "Recording finished"}
-              </Text>
-              <View style={styles.bar}>
-                <View style={[styles.barFill, { width: `${audio.progress * 100}%` }]} />
-              </View>
-              <View style={styles.subRow}>
-                <Text style={styles.mediaSub}>
-                  {fmtClock(audio.elapsed)} / {fmtClock(audio.total)}
-                </Text>
-                {audio.mode === "speech" && audio.phase === "playing" ? (
-                  <View style={styles.aiBadge} accessibilityLabel="Playing AI voice">
-                    <SoundBars />
-                    <Text style={styles.aiBadgeText}>Playing AI Voice</Text>
-                  </View>
-                ) : null}
-              </View>
-            </View>
-          </View>
-        </View>
-      </View>
+      <TalkingScene
+        timeline={timeline}
+        phase={audio.phase}
+        speaker={speaker}
+        progress={audio.progress}
+        elapsedLabel={`${fmtClock(audio.elapsed)} / ${fmtClock(audio.total)}`}
+        loading={audio.loading}
+        aiVoice={audio.mode === "speech"}
+        onPlay={() => void audio.play()}
+      />
 
       {locked ? (
         <View style={styles.lockNote}>
@@ -252,46 +235,7 @@ export function ListeningRunner({ test, answerSeconds, mode = "practice", onSubm
   );
 }
 
-/** Little equalizer so it's obvious sound is playing. */
-function SoundBars() {
-  const v = useRef([0, 1, 2].map(() => new Animated.Value(0.3))).current;
-  useEffect(() => {
-    const loops = v.map((a, i) =>
-      Animated.loop(
-        Animated.sequence([
-          Animated.timing(a, { toValue: 1, duration: 260 + i * 90, useNativeDriver: true }),
-          Animated.timing(a, { toValue: 0.3, duration: 260 + i * 90, useNativeDriver: true }),
-        ]),
-      ),
-    );
-    loops.forEach((l) => l.start());
-    return () => loops.forEach((l) => l.stop());
-  }, [v]);
-  return (
-    <View style={styles.bars}>
-      {v.map((a, i) => (
-        <Animated.View key={i} style={[styles.soundBar, { transform: [{ scaleY: a }] }]} />
-      ))}
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  subRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  aiBadge: { flexDirection: "row", alignItems: "center", gap: 5, borderRadius: 999, backgroundColor: "rgba(250,204,21,0.18)", paddingVertical: 2, paddingHorizontal: 8 },
-  aiBadgeText: { fontFamily: fonts.heading, fontSize: 11, color: colors.accentYellow },
-  bars: { flexDirection: "row", alignItems: "center", gap: 2, height: 12 },
-  soundBar: { width: 3, height: 12, borderRadius: 2, backgroundColor: colors.accentYellow },
-  media: { height: 168, borderRadius: 24, overflow: "hidden", backgroundColor: colors.inkDeep },
-  mediaBody: { flex: 1, justifyContent: "space-between", padding: 16 },
-  onceRow: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", backgroundColor: colors.surface, borderRadius: 999, paddingVertical: 5, paddingHorizontal: 10 },
-  once: { fontFamily: fonts.heading, fontSize: 12, color: colors.ink },
-  playRow: { flexDirection: "row", alignItems: "center", gap: 14 },
-  play: { width: 56, height: 56, borderRadius: 28, backgroundColor: colors.surface, alignItems: "center", justifyContent: "center" },
-  mediaTitle: { fontFamily: fonts.heading, fontSize: 16, color: colors.white },
-  mediaSub: { fontFamily: fonts.body, fontSize: 12, color: "rgba(255,255,255,0.75)" },
-  bar: { height: 5, borderRadius: 3, backgroundColor: "rgba(255,255,255,0.25)", overflow: "hidden" },
-  barFill: { height: 5, borderRadius: 3, backgroundColor: colors.accentYellow },
   lockNote: { flexDirection: "row", alignItems: "center", gap: 10, backgroundColor: colors.surface, borderRadius: 16, padding: 12, borderWidth: 1, borderColor: colors.chip },
   lockText: { flex: 1, fontFamily: fonts.body, fontSize: 13, lineHeight: 18, color: colors.textSecondary },
 });

@@ -7,6 +7,7 @@ import { SvgXml } from "react-native-svg";
 import { Button } from "@/components/Button";
 import { HOME_ICONS, PRACTICE_ICONS } from "@/components/tabs/tabIcons";
 import { deleteAccount } from "@/lib/backend";
+import { pickExamDate } from "@/lib/examDate";
 import { useProAccess } from "@/lib/revenuecat";
 import { PAYWALL_ENABLED } from "@/config/flags";
 import { useAuthStore } from "@/store/useAuthStore";
@@ -127,7 +128,7 @@ export default function ProfileTab() {
         <Card padded={false}>
           <Row label="Test type" value={testType} />
           <Row label="Target band" value={`Band ${target.toFixed(1)}`} />
-          <Row label="Exam date" value={examDate ? `${formatExamDate(examDate)} · ${Math.max(0, daysUntil(examDate))} days` : "Not booked"} />
+          <Row label="Exam date" value={examDate ? `${formatExamDate(examDate)} · ${Math.max(0, daysUntil(examDate))} days` : "Set a date"} onPress={() => pickExamDate(examDate ?? null)} />
           <Row label="Daily goal" value={`${minutes} min a day`} last />
         </Card>
 

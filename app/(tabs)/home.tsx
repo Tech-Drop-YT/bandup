@@ -12,7 +12,7 @@ import { KiloHead } from "@/components/mascot/KiloHead";
 import { TAB_BAR_SPACE } from "@/components/tabs/TabBar";
 import { HOME_ICONS } from "@/components/tabs/tabIcons";
 import { icon, type PathIcon } from "@/components/tabs/pathIcons";
-import { humanizeTag, useDashboard, type Module, type RoadmapTask, type Weakness } from "@/lib/dashboard";
+import { humanizeTag, latestBands, overallFrom, useDashboard, type Module, type RoadmapTask, type Weakness } from "@/lib/dashboard";
 import { useAuthStore } from "@/store/useAuthStore";
 import { dayKeyFor, useRoadmapStore } from "@/store/useRoadmapStore";
 import { useTodayRoadmap } from "@/lib/personalize";
@@ -20,7 +20,11 @@ import { openTest } from "@/components/test/TestRow";
 import { openDrill } from "@/components/drill/FixItCard";
 import { firstSample } from "@/content/practiceTests";
 import { useDiagnosticStore } from "@/store/useDiagnosticStore";
-import { daysUntil, useOnboardingStore } from "@/store/useOnboardingStore";
+import { useOnboardingStore } from "@/store/useOnboardingStore";
+import { ExamCountdownCard } from "@/components/home/ExamCountdownCard";
+import { DoNowCard, type DoNow } from "@/components/home/DoNowCard";
+import { StreakToast } from "@/components/home/StreakToast";
+import { overallBand } from "@/lib/scoring";
 import { colors, fonts } from "@/theme/tokens";
 
 const MODULE_LABEL: Record<Module, string> = { listening: "Listening", reading: "Reading", writing: "Writing", speaking: "Speaking" };
@@ -76,11 +80,13 @@ export default function HomeTab() {
 
   const target = profile?.target_band != null ? Number(profile.target_band) : local.targetBand;
   const examDate = profile ? profile.exam_date : local.examPreset === "unbooked" ? null : local.examDate;
-  const daysLeft = examDate ? daysUntil(examDate) : null;
   const streak = profile?.streak_count ?? 0;
   const name = profile?.full_name ?? (user?.user_metadata?.full_name as string | undefined) ?? user?.email ?? "";
   // Saved on the account (survives logout/login), or just taken on this phone.
   const diagnostic = (profile?.diagnostic_scores as Partial<Record<Module, number>> | null | undefined) ?? localScores ?? null;
+  const firstName = (profile?.full_name ?? (user?.user_metadata?.full_name as string | undefined) ?? "").trim().split(/\s+/)[0] ?? "";
+  const diagBands = diagnostic ? Object.values(diagnostic).filter((v): v is number => typeof v === "number" && v > 0) : [];
+  const startBand = diagBands.length ? overallBand(diagBands) : null;
   // Done when it's saved on the account, taken on this phone, or the student already has any test attempts.
   const checkDoneEarly = localScores != null || profile?.diagnostic_completed_at != null || attempts.length > 0;
   // Today's personalised plan: saved in daily_roadmap (or on the phone), generated once per day.
@@ -108,7 +114,9 @@ export default function HomeTab() {
     i === 0 ? { x: width / 2, y: CHECK_Y } : { x: sx(i % 2 === 1 ? LEFT_X : RIGHT_X), y: FIRST_TASK_Y + (i - 1) * ROW_PITCH },
   );
   const pathHeight = centers[centers.length - 1].y + NODE / 2 + 16;
-  const focus = focusText(weaknesses, tasks, checkDone);
+  const nowBand = overallFrom(latestBands(attempts)) ?? startBand;
+  const showPath = () => scrollRef.current?.scrollTo({ y: pathTop + DIVIDER_Y - 12, animated: true });
+  const doNow = hydrating ? null : buildDoNow(nodes, weaknesses, streak, showPath);
 
   // ---- Live progression: pop the finished node, draw its track, run Kilo to the next node ----
   const activeIndex = nodes.findIndex((n) => n.state === "active");
@@ -160,15 +168,16 @@ export default function HomeTab() {
   return (
     <View style={[styles.root, { paddingTop: insets.top }]}>
       <StatusBar style="dark" />
-      {/* Header: exam countdown, target band | streak, avatar */}
+      {/* Header: greeting | streak, avatar */}
       <View style={styles.header}>
-        <View style={styles.pills}>
-          <Pill
-            xml={icon("calendar", colors.primary, 16, 2.2)}
-            value={daysLeft != null ? `${daysLeft}d` : "–"}
-            label={daysLeft != null ? `${daysLeft} days until your exam` : "Exam date not set"}
-          />
-          <Pill xml={icon("target", "#E5484D", 16, 2.2)} value={target.toFixed(1)} label={`Target band ${target.toFixed(1)}`} />
+        <View style={{ flex: 1 }}>
+          <Text style={styles.hello} numberOfLines={1}>
+            {greeting()}
+            {firstName ? `, ${firstName}` : ""}
+          </Text>
+          <Text style={styles.helloSub} numberOfLines={1}>
+            {checkDone ? `Aiming for Band ${target.toFixed(1)}` : "Let's find your starting band"}
+          </Text>
         </View>
         <View style={styles.pills}>
           <Pill xml={HOME_ICONS.flame} value={`${streak}`} label={`${streak} day streak`} />
@@ -178,6 +187,7 @@ export default function HomeTab() {
         </View>
       </View>
 
+      {!hydrating ? <StreakToast streak={streak} top={insets.top + 6} /> : null}
       <ScrollView
         ref={scrollRef}
         contentContainerStyle={{ paddingBottom: TAB_BAR_SPACE }}
@@ -185,27 +195,8 @@ export default function HomeTab() {
         onScrollBeginDrag={() => setOpen(null)}
         refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} tintColor={colors.primary} />}
       >
-        {/* Today's Focus banner */}
-        <View style={styles.bannerLip}>
-          <View style={styles.banner}>
-            <View style={styles.bannerText}>
-              <Text style={styles.bannerLabel}>TODAY'S FOCUS</Text>
-              <Text style={styles.bannerTitle} numberOfLines={2}>
-                {focus}
-              </Text>
-            </View>
-            <View style={styles.bannerRule} />
-            <Tap
-              onPress={() => scrollRef.current?.scrollTo({ y: pathTop + DIVIDER_Y - 12, animated: true })}
-              accessibilityRole="button"
-              accessibilityLabel="Show today's tasks"
-              hitSlop={8}
-              style={styles.bannerButton}
-            >
-              <SvgXml xml={icon("notebook", "#FFFFFF", 28, 2)} width={28} height={28} />
-            </Tap>
-          </View>
-        </View>
+        <ExamCountdownCard examDate={examDate} target={target} startBand={startBand} nowBand={nowBand} />
+        {doNow ? <DoNowCard item={doNow} /> : null}
 
         {/* Winding path (a spinner while the account's progress loads, so it never flashes as reset) */}
         {hydrating ? (
@@ -236,7 +227,7 @@ export default function HomeTab() {
           {/* Section divider (its label hides the track behind it) */}
           <View style={[styles.divider, { top: DIVIDER_Y }]} pointerEvents="none">
             <View style={styles.rule} />
-            <Text style={styles.dividerText}>Today Personalized Tasks</Text>
+            <Text style={styles.dividerText}>Today&apos;s plan</Text>
             <View style={styles.rule} />
           </View>
 
@@ -386,16 +377,61 @@ function RunningKilo({ from, to, glide, hop }: { from: Pt; to: Pt; glide: { valu
   );
 }
 
-/** Today's focus line: top weaknesses when known, else today's first tasks. */
-function focusText(weaknesses: Weakness[], tasks: RoadmapTask[], checkDone: boolean): string {
-  if (!checkDone) return "Find your starting band in 15 minutes";
-  const w = weaknesses.slice(0, 2).map((x) => humanizeTag(x.skill_tag));
-  if (w.length === 2) return `${w[0]} & ${w[1]}`;
-  if (w.length === 1) return `${MODULE_LABEL[weaknesses[0].module]}: ${w[0]}`;
-  return tasks
-    .slice(0, 2)
-    .map((t) => `${MODULE_LABEL[t.module]} ${t.title.replace(/ (drill|tour)$/i, "")}`)
-    .join(" & ");
+function greeting(now = new Date()): string {
+  const h = now.getHours();
+  return h < 5 ? "Up late" : h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
+}
+
+const MODULE_TINT: Record<Module, string> = { listening: "#2F6BFF", reading: "#12B886", writing: "#FF8A00", speaking: "#7C5CFF" };
+
+/** The single next step on today's path, and why it was picked. */
+function buildDoNow(nodes: PathNode[], weaknesses: Weakness[], streak: number, showPath: () => void): DoNow {
+  const i = nodes.findIndex((n) => n.state === "active");
+  const node = i >= 0 ? nodes[i] : nodes[nodes.length - 1];
+  if (node.kind === "check") {
+    return {
+      state: "next",
+      kicker: "START HERE · 15 MIN",
+      title: "Take your Quick Band Check",
+      reason: "4 short tasks, one per skill. Your daily plan is built from the result.",
+      iconName: "target",
+      tint: colors.primary,
+      cta: "Start",
+      onPress: () => router.push("/diagnostic"),
+    };
+  }
+  if (node.kind === "task") {
+    const task = node.task;
+    const weak = task.skillTag ? weaknesses.find((w) => w.skill_tag === task.skillTag) : undefined;
+    return {
+      state: "next",
+      kicker: `DO THIS NOW · ${task.minutes} MIN`,
+      title: task.goal ?? task.title,
+      reason: weak
+        ? `${humanizeTag(weak.skill_tag)} is at ${Math.round(weak.accuracy_percent)}% for you. ${task.focusReason ?? ""}`.trim()
+        : (task.focusReason ?? `${MODULE_LABEL[task.module]} practice picked for today.`),
+      iconName: MODULE_ICON[task.module],
+      tint: MODULE_TINT[task.module],
+      cta: "Start",
+      onPress: () =>
+        task.kind === "drill"
+          ? openDrill({ source: "path", tag: task.skillTag, module: task.module, roadmap: i - 1 })
+          : openTest(task.module, task.testId ?? firstSample(task.module).id, i - 1),
+      secondary: { label: "Today's plan", onPress: showPath },
+    };
+  }
+  const weak = weaknesses[0];
+  return {
+    state: "done",
+    kicker: "TODAY'S PLAN IS DONE",
+    title: streak > 1 ? `${streak}-day streak. Brilliant work.` : "Brilliant work today.",
+    reason: weak ? `Got 5 more minutes? ${humanizeTag(weak.skill_tag)} is your weakest spot at ${Math.round(weak.accuracy_percent)}%.` : "A new plan is ready tomorrow. Extra practice is in the Practice tab.",
+    iconName: "trophy",
+    tint: GOLD,
+    cta: weak ? "Fix my weak spot" : "Practice more",
+    onPress: () => (weak ? openDrill({ source: "progress", tag: weak.skill_tag, module: weak.module }) : router.navigate("/practice")),
+    secondary: { label: "Progress", onPress: () => router.navigate("/progress") },
+  };
 }
 
 function Pill({ xml, value, label }: { xml: string; value: string; label: string }) {
@@ -534,7 +570,9 @@ const shadow = {
 const styles = StyleSheet.create({
   pathLoading: { height: 320, alignItems: "center", justifyContent: "center" },
   root: { flex: 1, backgroundColor: colors.sheet },
-  header: { height: 54, paddingHorizontal: 20, flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  header: { height: 60, paddingHorizontal: 20, flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12 },
+  hello: { fontFamily: fonts.heading, fontSize: 22, lineHeight: 27, color: colors.ink },
+  helloSub: { fontFamily: fonts.bodyMedium, fontSize: 13, lineHeight: 17, color: colors.textSubtle },
   pills: { flexDirection: "row", alignItems: "center", gap: 10 },
   pill: { flexDirection: "row", alignItems: "center", gap: 6, height: 36, paddingLeft: 12, paddingRight: 14, borderRadius: 20, backgroundColor: colors.surface, ...shadow },
   pillText: { fontFamily: fonts.heading, fontSize: 15, lineHeight: 18, color: colors.ink },

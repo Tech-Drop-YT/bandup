@@ -4,7 +4,7 @@ import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withRepeat, withSequence, withTiming } from "react-native-reanimated";
 import { Button } from "@/components/Button";
-import { KiloHead } from "@/components/mascot/KiloHead";
+import { Critter } from "@/components/cast/Critter";
 import { colors, fonts } from "@/theme/tokens";
 
 type Props = {
@@ -42,7 +42,7 @@ export function ProgressCard({ title, steps, current, detail, error, onRetry, re
       <StatusBar style="dark" />
       <View style={styles.card}>
         <Animated.View style={[styles.kilo, kilo]}>
-          <KiloHead width={96} />
+          <Critter who="kilo" size={110} mood={error ? "sad" : "think"} />
         </Animated.View>
         <Text style={styles.title} accessibilityRole="header" accessibilityLiveRegion="polite">
           {error ? "Something went wrong" : title}
